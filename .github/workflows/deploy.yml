@@ -48,7 +48,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGISTRY: doodlemanage.tail890bc.ts.net:5000
+  # Builds push to Forgejo (TDP-556). The edge hosts pull through its cache on doodlemanage (:5004,
+  # same `edge` login), so a pinned image keeps deploying while the home registry is down.
+  BUILD_REGISTRY: git.cluster.thedoodleproject.net
+  REGISTRY: doodlemanage.tail890bc.ts.net:5004
+  IMAGE_PATH: fleet/documenso
 
 jobs:
   plan:
@@ -92,27 +96,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Log in to the registry
         env:
-          REGISTRY_USERNAME: ${{ secrets.EDGE_REGISTRY_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.EDGE_REGISTRY_PASSWORD }}
-        run: printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
+          REGISTRY_USERNAME: ${{ secrets.FORGEJO_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}
+        run: printf '%s' "$REGISTRY_PASSWORD" | docker login "$BUILD_REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
       - name: Build and push
         # --load keeps the image in the local store, so the digest can be read after the push.
-        run: PUSH=1 BUILD_EXTRA_ARGS="--load" fork/build.sh
+        run: PUSH=1 BUILD_EXTRA_ARGS="--load" REGISTRY="$BUILD_REGISTRY" REGISTRY_IMAGE_PATH="$IMAGE_PATH" fork/build.sh
       - name: Read the registry digest
         id: digest
         run: |
           set -euo pipefail
           # shellcheck source=fork/pins.env
           source fork/pins.env
-          image="$REGISTRY/documenso:${IMAGE_TAG#*:}"
-          digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" \
-            | grep -F "$REGISTRY/documenso@sha256:" | head -n1 | sed 's/.*@//')"
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no registry digest for $image"; exit 1; }
+          pushed="$BUILD_REGISTRY/$IMAGE_PATH:${IMAGE_TAG#*:}"
+          digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$pushed" \
+            | grep -F "$BUILD_REGISTRY/$IMAGE_PATH@sha256:" | head -n1 | sed 's/.*@//')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no registry digest for $pushed"; exit 1; }
+          # The edge hosts pull the same digest through the cache.
+          image="$REGISTRY/$IMAGE_PATH:${IMAGE_TAG#*:}"
           echo "ref=$image@$digest" >> "$GITHUB_OUTPUT"
           echo "pinned: $image@$digest"
       - name: Log out of the registry
         if: always()
-        run: docker logout "$REGISTRY" || true
+        run: docker logout "$BUILD_REGISTRY" || true
 
   bump:
     needs: build
@@ -134,7 +140,7 @@ jobs:
         id: pr
         run: |
           set -euo pipefail
-          tag="${REF#*documenso:}"; tag="${tag%@*}"
+          tag="${REF#*/documenso:}"; tag="${tag%@*}"
           branch="deploy/image-${tag}-${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

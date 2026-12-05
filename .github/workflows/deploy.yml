@@ -98,7 +98,12 @@ jobs:
         env:
           REGISTRY_USERNAME: ${{ secrets.FORGEJO_REGISTRY_USERNAME }}
           REGISTRY_PASSWORD: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}
-        run: printf '%s' "$REGISTRY_PASSWORD" | docker login "$BUILD_REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
+        # Each job gets its own Docker config. The build runner is one user with one ~/.docker, so a
+        # login or logout in another run would otherwise pull the credentials from under this push.
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
+          printf '%s' "$REGISTRY_PASSWORD" | DOCKER_CONFIG="$RUNNER_TEMP/docker" docker login "$BUILD_REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
       - name: Build and push
         # --load keeps the image in the local store, so the digest can be read after the push.
         run: PUSH=1 BUILD_EXTRA_ARGS="--load" REGISTRY="$BUILD_REGISTRY" REGISTRY_IMAGE_PATH="$IMAGE_PATH" fork/build.sh
@@ -116,9 +121,6 @@ jobs:
           image="$REGISTRY/$IMAGE_PATH:${IMAGE_TAG#*:}"
           echo "ref=$image@$digest" >> "$GITHUB_OUTPUT"
           echo "pinned: $image@$digest"
-      - name: Log out of the registry
-        if: always()
-        run: docker logout "$BUILD_REGISTRY" || true
 
   bump:
     needs: build

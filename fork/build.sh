@@ -78,8 +78,8 @@ echo "    image ID: $(docker image inspect --format '{{.Id}}' "$IMAGE_TAG")"
 echo "    Record that ID in deploy/docker-compose.azure-kv.yml before switching the stack to it."
 
 # The registry name keeps the tag, so doodlessd can pull it and re-tag it as $IMAGE_TAG.
-REGISTRY="${REGISTRY:-registry.cluster.thedoodleproject.net}"
-REGISTRY_IMAGE="$REGISTRY/${REGISTRY_IMAGE_PATH:-documenso}:${IMAGE_TAG#*:}"
+REGISTRY="${REGISTRY:-git.cluster.thedoodleproject.net}"
+REGISTRY_IMAGE="$REGISTRY/${REGISTRY_IMAGE_PATH:-fleet/documenso}:${IMAGE_TAG#*:}"
 if [[ "${PUSH:-}" == "1" ]]; then
   echo "==> pushing $REGISTRY_IMAGE"
   docker tag "$IMAGE_TAG" "$REGISTRY_IMAGE"

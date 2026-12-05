@@ -223,8 +223,8 @@ and bump the `-tdp.N` suffix of `IMAGE_TAG` in `pins.env`.
 
 Build on `doodlemanage` (linux/amd64, 12 cores, otherwise idle), **never on
 `doodlessd`**. `doodlessd` serves the live sites, and this build takes about 30
-minutes of CPU. `doodlemanage` pushes the image to the internal registry
-(`registry.cluster.thedoodleproject.net`). `doodlessd` then pulls it and gives it
+minutes of CPU. `doodlemanage` pushes the image to the Forgejo registry
+(`git.cluster.thedoodleproject.net`). `doodlessd` then pulls it and gives it
 the local tag that compose uses.
 
 **BuildKit is required.** Upstream's Dockerfile creates `WORKDIR /app` after
@@ -233,7 +233,7 @@ builder makes it owned by root, and the runner stage's `npm ci` then fails with
 `EACCES` on `/app/node_modules` — after the whole monorepo has built.
 `build.sh` refuses to start without buildx. doodlemanage has buildx and the
 registry login. One-time check there: `docker buildx version` and
-`docker login registry.cluster.thedoodleproject.net` as `derek`.
+`docker login git.cluster.thedoodleproject.net` as `derek`.
 
 The build host has no git checkout of this repo, so copy the three build inputs
 over, build, and push:
@@ -249,8 +249,8 @@ Then pull it on `doodlessd` and give it the tag that compose uses. Substitute
 the tag that `build.sh` prints:
 
 ```bash
-ssh derek@doodlessd 'docker pull registry.cluster.thedoodleproject.net/documenso:v2.18.0-tdp.N && \
-  docker tag registry.cluster.thedoodleproject.net/documenso:v2.18.0-tdp.N tdp/documenso:v2.18.0-tdp.N'
+ssh derek@doodlessd 'docker pull git.cluster.thedoodleproject.net/fleet/documenso:v2.18.0-tdp.N && \
+  docker tag git.cluster.thedoodleproject.net/fleet/documenso:v2.18.0-tdp.N tdp/documenso:v2.18.0-tdp.N'
 ```
 
 An image ID is the same on both hosts, so the ID that you record below stays valid.

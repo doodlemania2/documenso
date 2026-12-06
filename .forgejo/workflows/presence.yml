@@ -1,10 +1,11 @@
 # Tells the tdpdf-site receivers that the app changed (fleet-presence STANDARD.md, requirement 7).
-# The shared workflow lives in the public fleet-presence-dispatch repo, because a public repo cannot call a private one.
-# Only changes that can alter what users see or what the changelog says dispatch: the patches, the upstream pin,
-# the feature list, the AGPL change record and the compose files. Bot "deploy: pin" merges touch only
-# deploy/docker-compose.image.yml, which is deliberately not listed.
-# Without FLEET_DISPATCH_TOKEN the shared workflow warns and exits 0; the sites' nightly runs are the fallback.
-name: presence-dispatch
+# Forgejo is canonical for this repo (TDP-809); the site repo is on Forgejo too, so the shared workflow
+# sends a workflow_dispatch with SOCIALS_TOKEN. Only changes that can alter what users see or what the
+# changelog says dispatch: the patches, the upstream pin, the feature list, the AGPL change record and the
+# compose files. The deploy workflow's "deploy: pin" commits touch only deploy/docker-compose.image.yml,
+# which is deliberately not listed.
+# Without SOCIALS_TOKEN the shared workflow warns and exits 0; the site's nightly run is the fallback.
+name: presence
 
 on:
   push:
@@ -17,26 +18,29 @@ on:
       - 'CHANGES.md'
       - 'deploy/docker-compose.yml'
       - 'deploy/docker-compose.azure-kv.yml'
-      - '.github/workflows/presence-dispatch.yml'
+      - '.forgejo/workflows/presence.yml'
 
 permissions:
   contents: read
 
+concurrency:
+  group: presence
+  cancel-in-progress: false
+
 jobs:
   presence:
-    # documenso is a public repo, so GitHub-hosted runners are allowed (the dispatch itself is a few curl calls).
-    uses: doodlemania2/fleet-presence-dispatch/.github/workflows/presence-dispatch.yml@70da9eaa082fd9d5f99ea0a7c89df5025528f961  # main 2026-11-27
+    uses: doodlemania2/fleet-presence-dispatch/.github/workflows/presence-dispatch.yml@34fcda7c341680f7533ba79a1ecfdf6d211fa05c # main 2026-12-06
     with:
       property: documenso
       targets: '["doodlemania2/tdpdf-site"]'
-      runner: ubuntu-latest
+      runner: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     secrets:
-      dispatch_token: ${{ secrets.FLEET_DISPATCH_TOKEN }}
+      site_dispatch_token: ${{ secrets.SOCIALS_TOKEN }}
 
   notify-failure:
     needs: [presence]
     if: ${{ failure() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     steps:
       - name: Post a failure notice to ntfy

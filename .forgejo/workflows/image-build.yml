@@ -1,9 +1,9 @@
 # Proves the pinned image build still works. It builds and does not push.
 # Runs only by hand or on a weekly schedule, never on a PR. A build takes about 30 minutes.
 #
-# The runner is a container on doodlemanage (deploy/doodlemanage/docker-compose.yml). Docker
-# builds run on doodlemanage, never on doodlessd. The repo variable BUILD_RUNNER holds the label.
-# Do not add a pull_request trigger: this runner holds the Docker socket, and this repo is public.
+# The runner is tdp-build-documenso on doodlemanage (host Docker socket). Docker builds run on
+# doodlemanage, never on doodlessd. The repo variable BUILD_RUNNER holds the label.
+# Do not add a pull_request or pull_request_target trigger: this runner holds the Docker socket.
 name: image-build
 
 on:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ vars.BUILD_RUNNER }}
+    runs-on: ${{ vars.BUILD_RUNNER || 'tdp-build-documenso' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,7 +30,7 @@ jobs:
   notify-failure:
     needs: [build]
     if: ${{ failure() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     steps:
       - name: Post a failure notice to ntfy

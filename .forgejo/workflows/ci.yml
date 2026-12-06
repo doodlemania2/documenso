@@ -1,6 +1,7 @@
 # CI for the fork. Five checks, each one required on main (branch protection).
-# They run on GitHub-hosted runners and never build the image: a full image build takes about
-# 30 minutes and runs on doodlemanage (see image-build.yml).
+# They run on Forgejo's runners (tdp-linux) and never build the image: a full image build takes about
+# 30 minutes and runs on doodlemanage (see image-build.yml). The repo is private on Forgejo, so a
+# pull_request trigger is fine here. Branch protection on main requires these five check names.
 #
 # The job names below are the check names that branch protection requires.
 # Rename a job and you must change the protection rule in the same step.
@@ -25,7 +26,7 @@ env:
 
 jobs:
   shellcheck:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,7 +37,7 @@ jobs:
           echo "shellcheck: clean"
 
   patches:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +65,7 @@ jobs:
           done
 
   compose:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,7 +84,7 @@ jobs:
           grep -qE '^[[:space:]]*image: .+@sha256:[0-9a-f]{64}$' "$f"
 
   python:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,7 +94,7 @@ jobs:
         run: python3 -m unittest discover -s tests/presence -v
 
   secrets:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +127,7 @@ jobs:
   notify-failure:
     needs: [shellcheck, patches, compose, python, secrets]
     if: ${{ failure() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     steps:
       - name: Post a failure notice to ntfy

@@ -1,4 +1,4 @@
-# Written by .github/workflows/deploy.yml. Do not edit by hand.
+# Written by .forgejo/workflows/deploy.yml. Do not edit by hand.
 # The image deploy.sh rolls out: registry tag plus digest. The digest is what is pulled;
 # the tag is for people (and for deploy.sh's downgrade check). This file overrides the
 # image of docker-compose.azure-kv.yml, so the overlay stays untouched.

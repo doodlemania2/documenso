@@ -1,4 +1,4 @@
-# The BUILD runner for this repo, on doodlemanage. It runs .github/workflows/image-build.yml.
+# The BUILD runner for this repo, on doodlemanage. It runs .forgejo/workflows/image-build.yml.
 #
 # Docker builds run on doodlemanage, never on doodlessd. Same pattern as the churchapp-site and
 # antiphona-site build runners. Lives at /home/derek/documenso-build-runner/docker-compose.yml.

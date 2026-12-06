@@ -62,7 +62,7 @@ Use `docker compose down`, never `down -v`: the `-v` option deletes the database
 
 ## How a deploy reaches the server
 
-The deploy job in `.github/workflows/deploy.yml` runs on a runner that has no Docker access to the server. It
+The deploy job in `.forgejo/workflows/deploy.yml` runs on a runner that has no Docker access to the server. It
 copies the compose files and `deploy.sh` over a restricted SSH command and runs the script there. It runs only on
 a push to `main` or by hand, never on a pull request, because its key can change the server.
 

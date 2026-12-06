@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rolls the documenso app container to the image in deploy/docker-compose.image.yml.
-# Run by .github/workflows/deploy.yml on the edge primary through `edge-ssh run documenso-stack deploy.sh incoming`.
+# Run by .forgejo/workflows/deploy.yml on the edge primary through `edge-ssh run documenso-stack deploy.sh incoming`.
 # The job first syncs the checked-in compose files to $STACK_DIR/incoming and this script to $STACK_DIR.
 #
 #   deploy.sh <dir with the new compose files>      relative to the stack folder, e.g. incoming

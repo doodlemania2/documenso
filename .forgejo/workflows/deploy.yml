@@ -1,26 +1,23 @@
-# Build, pin and deploy on merge to main.
+# Build, pin and deploy on merge to main. Runs on Forgejo (TDP-809); GitHub is a read-only mirror.
 #
-#   plan    decides what the push needs (ubuntu-latest)
-#   build   fork/build.sh on doodlemanage, pushes to the registry, reads the digest
-#   bump    opens a PR that pins the digest in deploy/docker-compose.image.yml, runs the five
-#           required checks on it, merges it, and starts the deploy (ubuntu-latest)
+#   plan    decides what the push needs
+#   build   fork/build.sh on doodlemanage (tdp-build-documenso), pushes to the Forgejo registry, reads the digest
+#   bump    writes the digest into deploy/docker-compose.image.yml, validates it and pushes it to main
+#           ([skip ci], so the push starts nothing); the deploy job below then runs in this same run
 #   deploy  deploy/doodlessd/deploy.sh on the edge primary, reached through /etc/edge-deploy/edge-ssh
-#           from an edge-deploy-documenso-deploy runner: dump, pull by digest, up -d,
+#           from an edge-deploy-documenso runner: dump, pull by digest, up -d,
 #           health check, roll back on failure
 #
 # Two kinds of push to main start a run:
 #   - fork/ build inputs changed (pins.env, build.sh, patches/)  -> build, bump, then deploy
-#   - deploy/docker-compose*.yml changed (for example the bump PR merged by hand) -> deploy only
-# README and backup edits start nothing.
+#   - deploy/docker-compose*.yml changed (for example a pin edited by hand) -> deploy only
+# README and backup edits start nothing. Never add a pull_request or pull_request_target trigger: the build and
+# deploy runners hold the Docker socket and the edge key.
 #
-# The bump job merges with GITHUB_TOKEN, and a push made with GITHUB_TOKEN starts no workflow. So the
-# bump job starts the deploy itself with workflow_dispatch. The bump PR's own ci.yml run is held for
-# approval (action_required), so the bump job approves it; that is what makes the checks count.
-#
-# Needs: secrets EDGE_REGISTRY_USERNAME, EDGE_REGISTRY_PASSWORD, NTFY_URL; variable BUILD_RUNNER; the runner
-# edge-deploy-documenso-deploy (registered by K3s on doodlemanage and doodlessd2; it holds the edge
-# key, so this job runs only on push to main or by hand, never on a pull request); and the repo setting
-# "Allow GitHub Actions to create and approve pull requests".
+# Needs: secrets FLEET_REGISTRY_USERNAME, FLEET_REGISTRY_TOKEN (the push to Forgejo packages),
+# EDGE_REGISTRY_USERNAME, EDGE_REGISTRY_PASSWORD (the edge pull through :5004), NTFY_URL; variable BUILD_RUNNER;
+# the runner label edge-deploy-documenso (doodlemanage-deploy and doodlessd2-deploy, no Docker). The bump job
+# pushes to main as documenso-bot (secret DOCUMENSO_BOT_TOKEN), the only user on main's push whitelist.
 name: deploy
 
 on:
@@ -48,7 +45,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Builds push to Forgejo (TDP-556). The edge hosts pull through its cache on doodlemanage (:5004,
+  # Same version the edge runs. The sha256 is from the release's checksums.txt.
+  COMPOSE_VERSION: v2.29.7
+  COMPOSE_SHA256_LINUX_X64: 383ce6698cd5d5bbf958d2c8489ed75094e34a77d340404d9f32c4ae9e12baf0
+  # Builds push to Forgejo packages (TDP-556). The edge hosts pull through its cache on doodlemanage (:5004,
   # same `edge` login), so a pinned image keeps deploying while the home registry is down.
   BUILD_REGISTRY: git.cluster.thedoodleproject.net
   REGISTRY: doodlemanage.tail890bc.ts.net:5004
@@ -56,7 +56,7 @@ env:
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     outputs:
       build: ${{ steps.plan.outputs.build }}
@@ -88,7 +88,7 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.build == 'true'
-    runs-on: ${{ vars.BUILD_RUNNER }}
+    runs-on: ${{ vars.BUILD_RUNNER || 'tdp-build-documenso' }}
     timeout-minutes: 90
     outputs:
       ref: ${{ steps.digest.outputs.ref }}
@@ -96,8 +96,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Log in to the registry
         env:
-          REGISTRY_USERNAME: ${{ secrets.FORGEJO_REGISTRY_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}
+          REGISTRY_USERNAME: ${{ secrets.FLEET_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.FLEET_REGISTRY_TOKEN }}
         # Each job gets its own Docker config. The build runner is one user with one ~/.docker, so a
         # login or logout in another run would otherwise pull the credentials from under this push.
         run: |
@@ -124,30 +124,38 @@ jobs:
 
   bump:
     needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Docker is needed to validate the pinned file with compose before it reaches main.
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
+    timeout-minutes: 15
     permissions:
       contents: write
-      pull-requests: write
-      actions: write
-      checks: read
+    outputs:
+      changed: ${{ steps.pin.outputs.changed }}
     env:
-      GH_TOKEN: ${{ github.token }}
       REF: ${{ needs.build.outputs.ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-      - name: Pin the digest on a branch and open the PR
-        id: pr
+          # documenso-bot is the only user allowed to push to main (push whitelist). The [skip ci] in the commit
+          # message matters: a real user's push starts workflows, unlike a job-token push.
+          token: ${{ secrets.DOCUMENSO_BOT_TOKEN }}
+      - name: Install docker compose (pinned, checksum checked; the runner image has the docker CLI but no compose)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/docker-compose" \
+            "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-x86_64"
+          echo "${COMPOSE_SHA256_LINUX_X64}  $RUNNER_TEMP/docker-compose" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/docker-compose"
+      - name: Pin the digest, validate it and push to main
+        id: pin
         run: |
           set -euo pipefail
           tag="${REF#*/documenso:}"; tag="${tag%@*}"
-          branch="deploy/image-${tag}-${GITHUB_RUN_ID}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "forgejo-actions[bot]"
+          git config user.email "forgejo-actions@git.cluster.thedoodleproject.net"
           cat > deploy/docker-compose.image.yml <<YAML
-          # Written by .github/workflows/deploy.yml. Do not edit by hand.
+          # Written by .forgejo/workflows/deploy.yml. Do not edit by hand.
           # The image deploy.sh rolls out: registry tag plus digest. The digest is what is pulled;
           # the tag is for people (and for deploy.sh's downgrade check). This file overrides the
           # image of docker-compose.azure-kv.yml, so the overlay stays untouched.
@@ -162,56 +170,27 @@ jobs:
             echo "main already pins ${REF}; nothing to do"
             exit 0
           fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          git checkout -q -b "$branch"
+          # The same checks the compose job runs on a PR, because this commit goes straight to main.
+          cp deploy/.env.example deploy/.env
+          "$RUNNER_TEMP/docker-compose" -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml \
+            -f deploy/docker-compose.image.yml config -q
+          grep -qE '^[[:space:]]*image: .+@sha256:[0-9a-f]{64}$' deploy/docker-compose.image.yml
+          rm -f deploy/.env
           git add deploy/docker-compose.image.yml
-          git commit -q -m "deploy: pin ${tag} (${REF##*@})"
-          git push -q origin "$branch"
-          url="$(gh pr create --base main --head "$branch" \
-            --title "deploy: pin ${tag}" \
-            --body "Opened by the deploy workflow (run ${GITHUB_RUN_ID}). Pins \`${REF}\`. It merges itself when the five required checks pass, then deploys.")"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "pr=${url##*/}" >> "$GITHUB_OUTPUT"
-      - name: Start the required checks on the PR
-        if: steps.pr.outputs.changed == 'true'
-        # A PR opened with GITHUB_TOKEN gets its pull_request run held as action_required (the
-        # fork-PR approval policy). Only that run counts as a check on the PR. A run started by
-        # workflow_dispatch does not. So approve the held run.
-        env:
-          BRANCH: ${{ steps.pr.outputs.branch }}
-        run: |
-          set -euo pipefail
-          for _ in $(seq 1 30); do
-            run="$(gh run list --workflow ci.yml --branch "$BRANCH" --event pull_request \
-              --json databaseId,conclusion -q '.[0] | select(.conclusion == "action_required") | .databaseId' || true)"
-            [[ -n "$run" ]] && break
-            sleep 5
-          done
-          [[ -n "${run:-}" ]] || { echo "::error::no held ci.yml run found for $BRANCH"; exit 1; }
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run}/approve"
-      - name: Wait for the checks, merge, start the deploy
-        if: steps.pr.outputs.changed == 'true'
-        env:
-          PR: ${{ steps.pr.outputs.pr }}
-        run: |
-          set -euo pipefail
-          for _ in $(seq 1 120); do
-            buckets="$(gh pr checks "$PR" --required --json bucket -q '.[].bucket' 2>/dev/null || true)"
-            if [[ -n "$buckets" ]] && ! grep -qx pending <<<"$buckets"; then break; fi
-            sleep 10
-          done
-          passed="$(grep -cx pass <<<"$buckets" || true)"
-          if [[ "$passed" != 5 ]]; then
-            echo "::error::expected 5 passing required checks, saw: $(tr '\n' ' ' <<<"$buckets")"
-            exit 1
-          fi
-          gh pr merge "$PR" --merge --delete-branch
-          gh workflow run deploy.yml --ref main -f mode=deploy
+          git commit -q -m "deploy: pin ${tag} (${REF##*@}) [skip ci]"
+          git push -q origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "pinned ${REF}"
 
   deploy:
-    needs: plan
-    if: needs.plan.outputs.deploy == 'true'
-    runs-on: edge-deploy-documenso-deploy
+    needs: [plan, bump]
+    # Deploy-only runs skip build and bump, so wait on them only when they ran. A build run deploys here,
+    # in the same run, once bump has pushed the pin (and only if it changed anything).
+    if: >-
+      ${{ !cancelled() && !failure() && (
+        needs.plan.outputs.deploy == 'true' ||
+        (needs.plan.outputs.build == 'true' && needs.bump.outputs.changed == 'true')) }}
+    runs-on: edge-deploy-documenso
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -244,7 +223,7 @@ jobs:
   notify-failure:
     needs: [plan, build, bump, deploy]
     if: ${{ failure() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     steps:
       - name: Post a failure notice to ntfy

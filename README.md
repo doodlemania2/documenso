@@ -25,7 +25,7 @@ your own copy.
 ## Checks on every change
 
 Main is protected. A change needs a pull request, and these five checks from
-[`ci.yml`](.github/workflows/ci.yml) must pass:
+[`ci.yml`](.forgejo/workflows/ci.yml) must pass:
 
 | Check | What it proves |
 |---|---|
@@ -36,19 +36,19 @@ Main is protected. A change needs a pull request, and these five checks from
 | `secrets` | gitleaks finds nothing in the history or tree, and no `.env` file is committed. |
 
 The full image build takes about 30 minutes, so it is not a PR check.
-[`image-build.yml`](.github/workflows/image-build.yml) runs `PUSH=0 fork/build.sh` by hand or every
+[`image-build.yml`](.forgejo/workflows/image-build.yml) runs `PUSH=0 fork/build.sh` by hand or every
 week, on a runner on doodlemanage. It does not push. A failed run sends a notice to ntfy.
 
 ## Deploy on merge
 
 A merge to main that changes the image inputs (`fork/pins.env`, `fork/build.sh`, `fork/patches/`)
-deploys itself. [`deploy.yml`](.github/workflows/deploy.yml) does four things:
+deploys itself. [`deploy.yml`](.forgejo/workflows/deploy.yml) does four things:
 
-1. **Build** the image on doodlemanage and push it to the internal registry.
-2. **Pin** it by digest. A bot PR rewrites `deploy/docker-compose.image.yml`, the five checks run on
-   it, and it merges itself.
+1. **Build** the image on doodlemanage and push it to the Forgejo registry.
+2. **Pin** it by digest. The workflow rewrites `deploy/docker-compose.image.yml`, validates it with
+   compose and pushes it to main (`[skip ci]`), then deploys in the same run.
 3. **Deploy** on the edge primary with [`deploy/doodlessd/deploy.sh`](deploy/doodlessd/deploy.sh). A runner
-   on doodlemanage or doodlessd2 (label `edge-deploy-documenso-deploy`) syncs the files and runs the script
+   on doodlemanage or doodlessd2 (label `edge-deploy-documenso`) syncs the files and runs the script
    through `/etc/edge-deploy/edge-ssh`; no runner lives on doodlessd.
 4. **Roll back** if the app is not healthy in time. Before the switch, the script dumps the database
    to `predeploy/` in the stack directory. It refuses to deploy an older version than the one running.

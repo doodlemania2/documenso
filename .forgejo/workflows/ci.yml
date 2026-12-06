@@ -1,6 +1,7 @@
 # CI for the fork. Five checks, each one required on main (branch protection).
-# They run on GitHub-hosted runners and never build the image: a full image build takes about
-# 30 minutes and runs on doodlemanage (see image-build.yml).
+# They run on Forgejo's runners (tdp-linux) and never build the image: a full image build takes about
+# 30 minutes and runs on doodlemanage (see image-build.yml). The repo is private on Forgejo, so a
+# pull_request trigger is fine here. Branch protection on main requires these five check names.
 #
 # The job names below are the check names that branch protection requires.
 # Rename a job and you must change the protection rule in the same step.
@@ -22,21 +23,35 @@ env:
   GITLEAKS_VERSION: 8.30.1
   # From gitleaks_8.30.1_checksums.txt in the release. A new version needs a new checksum.
   GITLEAKS_SHA256_LINUX_X64: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  # Same version the edge runs. The sha256 is from the release's checksums.txt.
+  COMPOSE_VERSION: v2.29.7
+  COMPOSE_SHA256_LINUX_X64: 383ce6698cd5d5bbf958d2c8489ed75094e34a77d340404d9f32c4ae9e12baf0
+  SHELLCHECK_VERSION: v0.11.0
+  # shellcheck publishes no checksum file; this is the sha256 of the release tarball as downloaded on 2026-12-06.
+  SHELLCHECK_SHA256_LINUX_X64: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
 
 jobs:
   shellcheck:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install shellcheck (pinned, checksum checked; the runner image does not carry it)
+        run: |
+          set -euo pipefail
+          tarball="shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/${tarball}"
+          echo "${SHELLCHECK_SHA256_LINUX_X64}  $RUNNER_TEMP/$tarball" | sha256sum --check --strict
+          tar -xJf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" --strip-components=1 "shellcheck-${SHELLCHECK_VERSION}/shellcheck"
       - name: shellcheck every tracked *.sh in fork/, backup/, scripts/ and deploy/
         run: |
           git ls-files -z 'fork/*.sh' 'backup/*.sh' 'scripts/*.sh' 'deploy/*.sh' \
-            | xargs -0 -r shellcheck --external-sources --format=gcc
+            | xargs -0 -r "$RUNNER_TEMP/shellcheck" --external-sources --format=gcc
           echo "shellcheck: clean"
 
   patches:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,26 +79,33 @@ jobs:
           done
 
   compose:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install docker compose (pinned, checksum checked; the runner image has the docker CLI but no compose)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/docker-compose" \
+            "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-x86_64"
+          echo "${COMPOSE_SHA256_LINUX_X64}  $RUNNER_TEMP/docker-compose" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/docker-compose"
       - name: Use the placeholder env file
         # The compose files read deploy/.env. CI uses the committed placeholders only.
         run: cp deploy/.env.example deploy/.env
       - name: Validate the base stack
-        run: docker compose -f deploy/docker-compose.yml config -q
+        run: $RUNNER_TEMP/docker-compose -f deploy/docker-compose.yml config -q
       - name: Validate the Key Vault overlay
-        run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml config -q
+        run: $RUNNER_TEMP/docker-compose -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml config -q
       - name: Validate the pinned image file (written by the deploy workflow)
         run: |
           f=deploy/docker-compose.image.yml
           [[ -f "$f" ]] || { echo "no $f yet"; exit 0; }
-          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml -f "$f" config -q
+          "$RUNNER_TEMP/docker-compose" -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml -f "$f" config -q
           grep -qE '^[[:space:]]*image: .+@sha256:[0-9a-f]{64}$' "$f"
 
   python:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,7 +115,7 @@ jobs:
         run: python3 -m unittest discover -s tests/presence -v
 
   secrets:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +148,7 @@ jobs:
   notify-failure:
     needs: [shellcheck, patches, compose, python, secrets]
     if: ${{ failure() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     steps:
       - name: Post a failure notice to ntfy

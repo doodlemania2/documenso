@@ -45,6 +45,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Same version the edge runs. The sha256 is from the release's checksums.txt.
+  COMPOSE_VERSION: v2.29.7
+  COMPOSE_SHA256_LINUX_X64: 383ce6698cd5d5bbf958d2c8489ed75094e34a77d340404d9f32c4ae9e12baf0
   # Builds push to Forgejo packages (TDP-556). The edge hosts pull through its cache on doodlemanage (:5004,
   # same `edge` login), so a pinned image keeps deploying while the home registry is down.
   BUILD_REGISTRY: git.cluster.thedoodleproject.net
@@ -137,6 +140,13 @@ jobs:
           # documenso-bot is the only user allowed to push to main (push whitelist). The [skip ci] in the commit
           # message matters: a real user's push starts workflows, unlike a job-token push.
           token: ${{ secrets.DOCUMENSO_BOT_TOKEN }}
+      - name: Install docker compose (pinned, checksum checked; the runner image has the docker CLI but no compose)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/docker-compose" \
+            "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-x86_64"
+          echo "${COMPOSE_SHA256_LINUX_X64}  $RUNNER_TEMP/docker-compose" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/docker-compose"
       - name: Pin the digest, validate it and push to main
         id: pin
         run: |
@@ -162,7 +172,7 @@ jobs:
           fi
           # The same checks the compose job runs on a PR, because this commit goes straight to main.
           cp deploy/.env.example deploy/.env
-          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml \
+          "$RUNNER_TEMP/docker-compose" -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml \
             -f deploy/docker-compose.image.yml config -q
           grep -qE '^[[:space:]]*image: .+@sha256:[0-9a-f]{64}$' deploy/docker-compose.image.yml
           rm -f deploy/.env

@@ -17,7 +17,7 @@
 # Needs: secrets FLEET_REGISTRY_USERNAME, FLEET_REGISTRY_TOKEN (the push to Forgejo packages),
 # EDGE_REGISTRY_USERNAME, EDGE_REGISTRY_PASSWORD (the edge pull through :5004), NTFY_URL; variable BUILD_RUNNER;
 # the runner label edge-deploy-documenso (doodlemanage-deploy and doodlessd2-deploy, no Docker). The bump job
-# pushes to main with the job token, so the Actions bot must be allowed to push to main.
+# pushes to main as documenso-bot (secret DOCUMENSO_BOT_TOKEN), the only user on main's push whitelist.
 name: deploy
 
 on:
@@ -134,6 +134,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          # documenso-bot is the only user allowed to push to main (push whitelist). The [skip ci] in the commit
+          # message matters: a real user's push starts workflows, unlike a job-token push.
+          token: ${{ secrets.DOCUMENSO_BOT_TOKEN }}
       - name: Pin the digest, validate it and push to main
         id: pin
         run: |

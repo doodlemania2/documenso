@@ -79,7 +79,9 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 - **TDPdf favicon set** (`fork/patches/0008-tdpdf-favicon-set.patch`). Replaces Documenso's icons with the TDPdf
   mark (the interlocked d and p, outlined paths): `favicon.svg`, `favicon.ico`, 16/32 px PNGs, an opaque
   180 px `apple-touch-icon.png`, 192/512 manifest icons and a maskable 512, plus an SVG `<link rel="icon">` and the
-  manifest theme colour. Image tag `v2.22.0-tdp.4`.
+  manifest theme colour and the manifest name `TDPdf Sign` (fleet brand rule 8.1). Image tag `v2.22.0-tdp.4`.
+  `scripts/check-brand.mjs` (fleet-presence kit, pinned in `scripts/check-brand.sha`) and `presence/brand.json` are added;
+  the check is not wired into CI because the app does not pass it yet (dark-only palette, footer, fonts and page titles are not done).
 - **The connect page names the app that asks** (`fork/patches/0007-tdpdf-connect-names-the-app.patch`).
   For the Foliolum web callback, `/connect/tdpdf` says "Foliolum (app.foliolum.app) is asking…" and the API token it
   creates is named "Foliolum (date)"; the loopback desktop flow is unchanged ("TDPdf on your computer", "TDPdf (date)").

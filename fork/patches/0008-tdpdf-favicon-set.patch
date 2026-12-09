@@ -1982,9 +1982,18 @@ literal 0
 HcmV?d00001
 
 diff --git a/apps/remix/public/site.webmanifest b/apps/remix/public/site.webmanifest
-index 0f36fbc..85b929b 100644
+index 0f36fbc..2cbb3bd 100644
 --- a/apps/remix/public/site.webmanifest
 +++ b/apps/remix/public/site.webmanifest
+@@ -1,6 +1,6 @@
+ {
+-  "name": "TDPdf Signing",
+-  "short_name": "TDPdf Signing",
++  "name": "TDPdf Sign",
++  "short_name": "TDPdf Sign",
+   "icons": [
+     {
+       "src": "./android-chrome-192x192.png",
 @@ -11,9 +11,15 @@
        "src": "./android-chrome-512x512.png",
        "sizes": "512x512",

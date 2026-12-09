@@ -190,8 +190,8 @@ The widget's own scripts are then trusted via `strict-dynamic`. Third-party styl
   (180), `android-chrome-192x192.png`, `android-chrome-512x512.png` and `icon-maskable-512.png`;
   `site.webmanifest` lists the maskable icon and uses the TDPdf navy as theme colour.
 - `apps/remix/app/root.tsx`: an SVG `<link rel="icon">` ahead of the PNG ones.
-- Binary patch: regenerate with `git diff --binary`. The mark is derived from the TDPdf docs-site favicon with its
-  `<text>` lettering dropped (fleet brand rule 8.3 allows no `<text>` in a logo SVG).
+- Binary patch: regenerate with `git diff --binary`. The mark is the TDPdf outlined mark from tdpdf-site `brand/` (`tdpdf-mark-16.svg` for
+  `favicon.svg`; PNG and ICO tiles are the mark in gold on the TDPdf navy tile).
 
 ### 0007 — the connect page names the app that asks
 

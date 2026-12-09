@@ -184,6 +184,15 @@ per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
 
+### 0008 — TDPdf favicon set
+
+- `apps/remix/public/`: the TDPdf mark as `favicon.svg`, `favicon.ico`, 16/32 px PNGs, opaque `apple-touch-icon.png`
+  (180), `android-chrome-192x192.png`, `android-chrome-512x512.png` and `icon-maskable-512.png`;
+  `site.webmanifest` lists the maskable icon and uses the TDPdf navy as theme colour.
+- `apps/remix/app/root.tsx`: an SVG `<link rel="icon">` ahead of the PNG ones.
+- Binary patch: regenerate with `git diff --binary`. The mark is derived from the TDPdf docs-site favicon with its
+  `<text>` lettering dropped (fleet brand rule 8.3 allows no `<text>` in a logo SVG).
+
 ### 0007 — the connect page names the app that asks
 
 `getConnectClient(redirectUri)` in `tdpdf-connect.ts` maps an allowed web callback to its app name

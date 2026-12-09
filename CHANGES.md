@@ -76,6 +76,10 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 
 ## 2026-11-27 — against v2.22.0
 
+- **TDPdf favicon set** (`fork/patches/0008-tdpdf-favicon-set.patch`). Replaces Documenso's icons with the TDPdf
+  mark (the document with its folded corner, no lettering): `favicon.svg`, `favicon.ico`, 16/32 px PNGs, an opaque
+  180 px `apple-touch-icon.png`, 192/512 manifest icons and a maskable 512, plus an SVG `<link rel="icon">` and the
+  manifest theme colour. Image tag `v2.22.0-tdp.4`.
 - **The connect page names the app that asks** (`fork/patches/0007-tdpdf-connect-names-the-app.patch`).
   For the Foliolum web callback, `/connect/tdpdf` says "Foliolum (app.foliolum.app) is asking…" and the API token it
   creates is named "Foliolum (date)"; the loopback desktop flow is unchanged ("TDPdf on your computer", "TDPdf (date)").

@@ -76,6 +76,13 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 
 ## 2026-11-27 — against v2.22.0
 
+- **OpenTelemetry for the signing server** (`fork/patches/0009-otel-sidecar.patch`, TDP-938). A sidecar in
+  `docker/otel/` (its own `package.json` and lockfile, so upstream's lockfile is untouched) is loaded with
+  `node --import` by `docker/start.sh` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; with it unset the server starts as before.
+  Traces (HTTP server spans, `/api/health` skipped), metrics and logs (console output) go over OTLP HTTP/protobuf with
+  `service.name=documenso`, `deployment.environment=production`. `deploy/docker-compose.yml` sets the endpoint
+  (`https://otlp.thedoodleproject.net`); the bearer header is `OTEL_EXPORTER_OTLP_HEADERS` in the host `.env`.
+  SigNoz rules for the app (`TDPdf App - Server error rate above 5%`, `Slow requests (p95 above 5 s)`) are in `scripts/signoz/`.
 - **TDPdf favicon set** (`fork/patches/0008-tdpdf-favicon-set.patch`). Replaces Documenso's icons with the TDPdf
   mark (the interlocked d and p, outlined paths): `favicon.svg`, `favicon.ico`, 16/32 px PNGs, an opaque
   180 px `apple-touch-icon.png`, 192/512 manifest icons and a maskable 512, plus an SVG `<link rel="icon">` and the

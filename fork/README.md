@@ -184,6 +184,17 @@ per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
 
+### 0009 — OpenTelemetry sidecar
+
+- `docker/otel/{package.json,package-lock.json,register.mjs}`: `@opentelemetry/sdk-node` with OTLP HTTP/protobuf
+  exporters for traces, metrics and logs, an ESM hook for `node:http`, and a console-to-logs bridge. Pinned versions;
+  `npm ci --omit=dev` in the runner stage installs it under `/app/otel`.
+- `docker/Dockerfile`: copies and installs the sidecar. `docker/start.sh`: runs `node --import /app/otel/register.mjs`
+  only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- Configured entirely by the standard `OTEL_*` variables; the bearer header lives in the host `.env`, not in git.
+- Tested on m4 with a local OTLP receiver: one request produced `/v1/traces`, `/v1/metrics` and `/v1/logs` posts with the
+  bearer header, and the app starts unchanged without the endpoint. The image build runs in CI.
+
 ### 0008 — TDPdf favicon set
 
 - `apps/remix/public/`: the TDPdf mark as `favicon.svg`, `favicon.ico`, 16/32 px PNGs, opaque `apple-touch-icon.png`

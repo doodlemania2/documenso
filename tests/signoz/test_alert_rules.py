@@ -42,9 +42,17 @@ class RuleShape(unittest.TestCase):
             self.assertIn("AS value", r["query"], r["name"])
             self.assertIn("GROUP BY ts", r["query"], r["name"])
 
-    def test_every_query_is_scoped_to_the_backup_service(self):
+    def test_every_query_is_scoped_to_one_of_our_services(self):
         for r in RULES:
-            self.assertIn("'doodlessd-backup'", r["query"], r["name"])
+            scoped = (f"'{alert_rules.SERVICE}'" in r["query"]
+                      or f"'{alert_rules.APP_SERVICE}'" in r["query"])
+            self.assertTrue(scoped, r["name"])
+
+    def test_app_rules_exist_and_ignore_quiet_windows(self):
+        by = {r["name"]: r for r in RULES}
+        for n in ("TDPdf App - Server error rate above 5%", "TDPdf App - Slow requests (p95 above 5 s)"):
+            self.assertEqual(by[n]["alert_type"], "TRACES_BASED_ALERT")
+            self.assertIn(f"count() >= {alert_rules.APP_MIN_REQUESTS}", by[n]["query"])
 
     def test_description_carries_a_runbook(self):
         for r in RULES:

@@ -193,7 +193,7 @@ The widget's own scripts are then trusted via `strict-dynamic`. Third-party styl
   only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 - Configured entirely by the standard `OTEL_*` variables; the bearer header lives in the host `.env`, not in git.
 - Tested on m4 with a local OTLP receiver: one request produced `/v1/traces`, `/v1/metrics` and `/v1/logs` posts with the
-  bearer header, and the app starts unchanged without the endpoint. The image build runs in CI.
+  bearer header, and the app starts unchanged without the endpoint. A failed import or SDK start is caught and logged, never fatal. The image build runs in CI.
 
 ### 0008 — TDPdf favicon set
 

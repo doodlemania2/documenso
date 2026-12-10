@@ -27,6 +27,8 @@ SERVICE = "doodlessd-backup"
 
 #: The signing server itself (fork patch 0009: OpenTelemetry, service.name = documenso).
 APP_SERVICE = "documenso"
+#: signoz_index_v3.timestamp is a DateTime64, not nanoseconds: the window bounds MUST go through
+#: fromUnixTimestamp64Nano() or the filter matches nothing and the rule is dead (verified live).
 #: Below this many server requests in the window an error ratio is noise, not a signal.
 APP_MIN_REQUESTS = 20
 
@@ -219,9 +221,9 @@ GROUP BY ts""",
         ),
         "query": f"""SELECT {TS},
        toInt64(if(count() >= {APP_MIN_REQUESTS},
-                  100 * countIf(has_error OR toInt32OrZero(response_status_code) >= 500) / count(), 0)) AS value
+                  ceil(100 * countIf(has_error OR toInt32OrZero(response_status_code) >= 500) / count()), 0)) AS value
 FROM signoz_traces.distributed_signoz_index_v3
-WHERE timestamp >= {{{{.start_timestamp_nano}}}} AND timestamp <= {{{{.end_timestamp_nano}}}}
+WHERE timestamp >= fromUnixTimestamp64Nano({{{{.start_timestamp_nano}}}}) AND timestamp <= fromUnixTimestamp64Nano({{{{.end_timestamp_nano}}}})
   AND resource_string_service$$name = '{APP_SERVICE}'
   AND kind = 2
 GROUP BY ts""",
@@ -242,9 +244,9 @@ GROUP BY ts""",
             "calls in fork/README.md (a slow Key Vault makes every seal slow)."
         ),
         "query": f"""SELECT {TS},
-       toInt64(if(count() >= {APP_MIN_REQUESTS}, quantile(0.95)(duration_nano) / 1e9, 0)) AS value
+       toInt64(if(count() >= {APP_MIN_REQUESTS}, ceil(quantile(0.95)(duration_nano) / 1e9), 0)) AS value
 FROM signoz_traces.distributed_signoz_index_v3
-WHERE timestamp >= {{{{.start_timestamp_nano}}}} AND timestamp <= {{{{.end_timestamp_nano}}}}
+WHERE timestamp >= fromUnixTimestamp64Nano({{{{.start_timestamp_nano}}}}) AND timestamp <= fromUnixTimestamp64Nano({{{{.end_timestamp_nano}}}})
   AND resource_string_service$$name = '{APP_SERVICE}'
   AND kind = 2
 GROUP BY ts""",

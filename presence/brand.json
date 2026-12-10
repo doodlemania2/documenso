@@ -1,13 +1,38 @@
 {
   "property": "documenso",
   "name": "TDPdf Sign",
-  "notNames": ["TDPdf Signing", "Tdpdf Sign", "TDPDF Sign", "Documenso"],
-  "domain": "signing.tdpdf.com",
-  "fonts": { "display": "system-ui", "body": "system-ui" },
-  "dark": { "brand": "#75b683", "onBrand": "#1a1a1a", "accent": "#75b683", "paper": "#1a1a1a" },
-  "exceptions": { "darkOnly": "TDP-879", "drawnWordmark": null, "fonts": [] },
-  "tagline": { "text": null, "card": "" },
+  "notNames": [
+    "TDPdf Signing",
+    "Tdpdf Sign",
+    "TDPDF Sign",
+    "Documenso"
+  ],
+  "domain": "sign.tdpdf.com",
+  "fonts": {
+    "display": "system-ui",
+    "body": "system-ui"
+  },
+  "dark": {
+    "brand": "#75b683",
+    "onBrand": "#1a1a1a",
+    "accent": "#75b683",
+    "paper": "#1a1a1a"
+  },
+  "exceptions": {
+    "darkOnly": null,
+    "drawnWordmark": null,
+    "fonts": []
+  },
+  "tagline": {
+    "text": null,
+    "card": ""
+  },
   "basedOn": "Documenso",
   "description": "Send documents for signature, signed with a trusted certificate.",
-  "forkDeny": { "names": ["Documenso"], "colours": [] }
+  "forkDeny": {
+    "names": [
+      "Documenso"
+    ],
+    "colours": []
+  }
 }

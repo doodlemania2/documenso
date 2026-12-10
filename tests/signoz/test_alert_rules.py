@@ -53,6 +53,7 @@ class RuleShape(unittest.TestCase):
         for n in ("TDPdf App - Server error rate above 5%", "TDPdf App - Slow requests (p95 above 5 s)"):
             self.assertEqual(by[n]["alert_type"], "TRACES_BASED_ALERT")
             self.assertIn(f"count() >= {alert_rules.APP_MIN_REQUESTS}", by[n]["query"])
+            self.assertIn("timestamp >= fromUnixTimestamp64Nano(", by[n]["query"])
 
     def test_description_carries_a_runbook(self):
         for r in RULES:

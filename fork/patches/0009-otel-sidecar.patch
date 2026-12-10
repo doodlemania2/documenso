@@ -953,10 +953,10 @@ index 0000000..e6694ff
 +}
 diff --git a/docker/otel/register.mjs b/docker/otel/register.mjs
 new file mode 100644
-index 0000000..fb043de
+index 0000000..8871117
 --- /dev/null
 +++ b/docker/otel/register.mjs
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,78 @@
 +// TDPdf fork: OpenTelemetry for the signing server.
 +//
 +// Loaded only by docker/start.sh, and only when OTEL_EXPORTER_OTLP_ENDPOINT is set:
@@ -969,68 +969,72 @@ index 0000000..fb043de
 +import { register } from 'node:module';
 +
 +// ESM hook so `node:http` (used by @hono/node-server) can be instrumented.
-+register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
++// Telemetry must never stop the server from starting: any failure below is logged and ignored.
++try {
++  register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
++  const { NodeSDK } = await import('@opentelemetry/sdk-node');
++  const { HttpInstrumentation } = await import('@opentelemetry/instrumentation-http');
++  const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-proto');
++  const { OTLPMetricExporter } = await import('@opentelemetry/exporter-metrics-otlp-proto');
++  const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-proto');
++  const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics');
++  const { BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs');
++  const { logs, SeverityNumber } = await import('@opentelemetry/api');
 +
-+const { NodeSDK } = await import('@opentelemetry/sdk-node');
-+const { HttpInstrumentation } = await import('@opentelemetry/instrumentation-http');
-+const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-proto');
-+const { OTLPMetricExporter } = await import('@opentelemetry/exporter-metrics-otlp-proto');
-+const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-proto');
-+const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics');
-+const { BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs');
-+const { logs, SeverityNumber } = await import('@opentelemetry/api');
++  process.env.OTEL_SERVICE_NAME ??= 'documenso';
++  process.env.OTEL_EXPORTER_OTLP_PROTOCOL ??= 'http/protobuf';
++  const attrs = process.env.OTEL_RESOURCE_ATTRIBUTES ?? '';
++  if (!attrs.includes('deployment.environment=')) {
++    process.env.OTEL_RESOURCE_ATTRIBUTES =
++      `${attrs ? `${attrs},` : ''}deployment.environment=${process.env.DEPLOYMENT_ENVIRONMENT ?? 'production'}`;
++  }
 +
-+process.env.OTEL_SERVICE_NAME ??= 'documenso';
-+process.env.OTEL_EXPORTER_OTLP_PROTOCOL ??= 'http/protobuf';
-+const attrs = process.env.OTEL_RESOURCE_ATTRIBUTES ?? '';
-+if (!attrs.includes('deployment.environment=')) {
-+  process.env.OTEL_RESOURCE_ATTRIBUTES =
-+    `${attrs ? `${attrs},` : ''}deployment.environment=${process.env.DEPLOYMENT_ENVIRONMENT ?? 'production'}`;
-+}
-+
-+const sdk = new NodeSDK({
-+  traceExporter: new OTLPTraceExporter(),
-+  metricReader: new PeriodicExportingMetricReader({
-+    exporter: new OTLPMetricExporter(),
-+    exportIntervalMillis: 60_000,
-+  }),
-+  logRecordProcessors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })],
-+  instrumentations: [
-+    new HttpInstrumentation({
-+      // Health checks every few seconds would drown the real traffic.
-+      ignoreIncomingRequestHook: (req) => req.url === '/api/health',
++  const sdk = new NodeSDK({
++    traceExporter: new OTLPTraceExporter(),
++    metricReader: new PeriodicExportingMetricReader({
++      exporter: new OTLPMetricExporter(),
++      exportIntervalMillis: 60_000,
 +    }),
-+  ],
-+});
-+sdk.start();
++    logRecordProcessors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })],
++    instrumentations: [
++      new HttpInstrumentation({
++        // Health checks every few seconds would drown the real traffic.
++        ignoreIncomingRequestHook: (req) => req.url === '/api/health',
++      }),
++    ],
++  });
++  sdk.start();
 +
-+// Send console output to SigNoz as log records, and still print it.
-+const logger = logs.getLogger('documenso-console');
-+const levels = {
-+  log: [SeverityNumber.INFO, 'INFO'],
-+  info: [SeverityNumber.INFO, 'INFO'],
-+  warn: [SeverityNumber.WARN, 'WARN'],
-+  error: [SeverityNumber.ERROR, 'ERROR'],
-+};
-+for (const [method, [severityNumber, severityText]] of Object.entries(levels)) {
-+  const original = console[method].bind(console);
-+  console[method] = (...args) => {
-+    original(...args);
-+    try {
-+      logger.emit({
-+        severityNumber,
-+        severityText,
-+        body: args.map((a) => (typeof a === 'string' ? a : a instanceof Error ? (a.stack ?? a.message) : JSON.stringify(a))).join(' '),
-+      });
-+    } catch {
-+      // never let telemetry break the app
-+    }
++  // Send console output to SigNoz as log records, and still print it.
++  const logger = logs.getLogger('documenso-console');
++  const levels = {
++    log: [SeverityNumber.INFO, 'INFO'],
++    info: [SeverityNumber.INFO, 'INFO'],
++    warn: [SeverityNumber.WARN, 'WARN'],
++    error: [SeverityNumber.ERROR, 'ERROR'],
 +  };
-+}
++  for (const [method, [severityNumber, severityText]] of Object.entries(levels)) {
++    const original = console[method].bind(console);
++    console[method] = (...args) => {
++      original(...args);
++      try {
++        logger.emit({
++          severityNumber,
++          severityText,
++          body: args.map((a) => (typeof a === 'string' ? a : a instanceof Error ? (a.stack ?? a.message) : JSON.stringify(a))).join(' '),
++        });
++      } catch {
++        // never let telemetry break the app
++      }
++    };
++  }
 +
-+const stop = () => sdk.shutdown().finally(() => process.exit(0));
-+process.once('SIGTERM', stop);
-+process.once('SIGINT', stop);
++  const stop = () => sdk.shutdown().finally(() => process.exit(0));
++  process.once('SIGTERM', stop);
++  process.once('SIGINT', stop);
++} catch (err) {
++  console.error('[otel] disabled, could not start:', err?.message ?? err);
++}
 diff --git a/docker/start.sh b/docker/start.sh
 index 7121790..d06145d 100755
 --- a/docker/start.sh

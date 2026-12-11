@@ -184,6 +184,16 @@ per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
 
+### 0011 — wordmark and share images read "TDPdf Sign"
+
+- `branding-logo.tsx` (inline SVG lockup: app header, signing pages, HTML certificate), `apps/remix/public/static/logo.png`
+  (skia certificate in sealed PDFs, mail templates), `apps/remix/public/opengraph-image.jpg` (site-wide `og:image`),
+  `apps/remix/public/static/og-share-frame2.png` (frame for the share-link image; the signature card keeps its geometry),
+  and the copies in `packages/assets` and `packages/email/static`. Wordmark outlined from Newsreader 600, name "TDPdf Sign"
+  (was "TDPdf Signing"), flat colours, no gradients. Images are rendered from HTML with the same fonts; the PNG keeps its
+  aspect-ratio-driven placement, so no code change there.
+- `template-branding-logo.tsx` and `account-disabled.tsx`: `height={24}` on the default mail logo, product name in the alt text.
+
 ### 0010 — fleet brand retheme
 
 - `packages/ui/styles/theme.css`, `packages/tailwind-config/index.cjs`: the twelve tokens and the recoloured shadcn variables and

@@ -76,6 +76,13 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 
 ## 2026-11-27 — against v2.22.0
 
+- **Wordmark and share images say "TDPdf Sign"** (`fork/patches/0011-brand-wordmark.patch`, TDP-952). After the retheme went live,
+  the app header, the sealed-PDF certificate and the link previews still showed the old lockup "TDPdf Signing" with a gradient
+  tile: the words are outlined paths in `branding-logo.tsx` and pixels in PNG/JPEG files, which neither the text scan nor
+  `check-brand` can read. Regenerated as `TDPdf Sign` outlined in Newsreader 600 (the display face) beside the flat mark:
+  `branding-logo.tsx`, `static/logo.png` (certificate and mail), `opengraph-image.jpg` (site-wide link preview),
+  `static/og-share-frame2.png` (share-link preview frame, same card geometry) and the unused copies under `packages/`.
+  The default logo in mail now also carries a `height` attribute, and the account-disabled mail no longer says "Documenso Logo".
 - **Fleet brand retheme** (`fork/patches/0010-brand-retheme.patch`, TDP-952; Derek: full retheme, light and dark kept).
   The twelve brand tokens (`--ink` … `--focus`, STANDARD 8.4) in `:root`, `@media (prefers-color-scheme: dark)`, `:root.light`
   and `:root.dark`, with Documenso's shadcn variables recomputed from them (`--muted`/`--accent` renamed `--ui-muted`/`--ui-accent`

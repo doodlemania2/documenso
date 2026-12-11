@@ -39,6 +39,7 @@ export const FLEET = {
     FedHome: { light: '#7d3d6f', dark: '#dd9ccc', paper: '#f7f5ef', status: 'approved', card: 'TDP-879' },
     'Fediverse relay': { light: '#734a2e', dark: '#c9ae9d', paper: '#fbf8f2', status: 'approved', card: 'TDP-879' },
     Nannaline: { light: '#153766', dark: '#cdc7fc', paper: '#fff8ef', status: 'approved', card: 'TDP-877' },
+    'TDPdf Sign': { light: '#2c7d56', dark: '#75b683', paper: '#fbf8f2', status: 'approved', card: 'TDP-952', sharesWith: 'TDPdf' },
     SyncCraft: { light: '#656019', dark: '#bcb873', paper: '#f7f9f9', status: 'approved', card: 'TDP-879' },
     TDPForm: { light: '#404b5b', dark: '#8b9aab', paper: '#fbf8f2', status: 'approved', card: 'TDP-879' },
     TDPVault: { light: '#0f3d3e', dark: '#6eb3b0', paper: '#f7f3ea', status: 'approved', card: 'TDP-879' },
@@ -50,7 +51,6 @@ export const FLEET = {
   ],
   darkOnly: {
     TDPdf: { dark: '#75b683', paper: '#1a1a1a' },
-    'TDPdf Sign': { dark: '#75b683', paper: '#1a1a1a', sharesWith: 'TDPdf' },
   },
 };
 
@@ -81,7 +81,7 @@ export function exceptionProblems(fleet) {
 // Approved exceptions (8.3, 8.6): who may claim them. The claim itself must carry a card id.
 export const APPROVED_EXCEPTIONS = {
   drawnWordmark: ['Claviger', 'TeamTide'],
-  darkOnly: ['TDPdf', 'TDPdf Sign'],
+  darkOnly: ['TDPdf'],
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -307,7 +307,7 @@ export function checkBrand({ brand, targets, year = new Date().getFullYear(), fl
   for (const [k, who] of Object.entries(APPROVED_EXCEPTIONS)) {
     const v = ex[k];
     if (!v) continue;
-    if (!who.includes(NAME)) add(2, 'exceptions', BRAND_JSON, `exceptions.${k} is set, but ${k === 'darkOnly' ? 'only TDPdf and TDPdf Sign may be dark-only (8.6)' : 'only Claviger and TeamTide have an approved drawn wordmark (8.3)'}`);
+    if (!who.includes(NAME)) add(2, 'exceptions', BRAND_JSON, `exceptions.${k} is set, but ${k === 'darkOnly' ? 'only TDPdf may be dark-only (8.6)' : 'only Claviger and TeamTide have an approved drawn wordmark (8.3)'}`);
     else if (!/^TDP-\d+$/.test(String(v))) add(2, 'exceptions', BRAND_JSON, `exceptions.${k} must hold the approving card id (TDP-NNN), found "${v}"`);
   }
   for (const f of fontsEx) if (!f?.face || !/^TDP-\d+$/.test(String(f.card ?? ''))) add(1, 'fonts', BRAND_JSON, `exceptions.fonts entry ${JSON.stringify(f)} needs { "face", "card": "TDP-NNN" }`);
@@ -539,7 +539,7 @@ export function checkBrand({ brand, targets, year = new Date().getFullYear(), fl
           if (own !== rowHex && !(proposed && own === row.light)) Ef(3, 'colour', '', `--brand ${darkOnly ? '(dark) ' : ''}${own} differs from its 8.5 row ${rowHex}${proposed ? ` (or the proposed ${row.light})` : ''}`);
           else if (onCurrent) note(`${NAME}: --brand ${own} is its current colour; ${row.light} is proposed in 8.5 and pending approval (${row.card}), and becomes mandatory once the row is approved`);
           const others = darkOnly
-            ? [...Object.entries(fleet.properties).map(([n, v]) => [n, v.dark]), ...Object.entries(fleet.darkOnly).filter(([n, v]) => n !== NAME && v.sharesWith !== NAME && row.sharesWith !== n && (!row.sharesWith || v.sharesWith !== row.sharesWith) && n !== row.sharesWith).map(([n, v]) => [n, v.dark])]
+            ? [...Object.entries(fleet.properties).filter(([, v]) => v.sharesWith !== NAME).map(([n, v]) => [n, v.dark]), ...Object.entries(fleet.darkOnly).filter(([n]) => n !== NAME).map(([n, v]) => [n, v.dark])]
             : Object.entries(fleet.properties).filter(([n]) => n !== NAME).map(([n, v]) => [n, v.light]);
           for (const [n, h] of others) {
             const d = de2000(own, h);

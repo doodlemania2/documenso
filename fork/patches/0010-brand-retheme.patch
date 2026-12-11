@@ -1,0 +1,2644 @@
+diff --git a/apps/remix/app/app.css b/apps/remix/app/app.css
+index 359a109..d10896a 100644
+--- a/apps/remix/app/app.css
++++ b/apps/remix/app/app.css
+@@ -1,71 +1,23 @@
+ @import "@documenso/ui/styles/theme.css";
+ 
+-/* Inter Variable Fonts */
++/*
++ * TDPdf Sign (fleet brand rules, STANDARD 8.2): the interface uses the system UI stack. The one self-hosted
++ * face is Newsreader Italic (SIL OFL, licence beside it), the approved serif, for typed signatures. Caveat is
++ * a banned handwriting face and the Inter and Noto web fonts are not used by the interface any more
++ * (the .ttf files stay on disk for PDF sealing, which reads them on the server).
++ */
+ @font-face {
+-  font-family: "Inter";
+-  src: url("/fonts/inter-variablefont_opsz,wght.ttf") format("truetype-variations");
+-  font-weight: 100 900;
+-  font-style: normal;
+-  font-display: swap;
+-}
+-
+-/* Inter Italic Variable Fonts */
+-@font-face {
+-  font-family: "Inter";
+-  src: url("/fonts/inter-italic-variablefont_opsz,wght.ttf") format("truetype-variations");
+-  font-weight: 100 900;
++  font-family: "Newsreader";
++  src: url("/fonts/newsreader-italic.woff2") format("woff2");
++  font-weight: 400;
+   font-style: italic;
+   font-display: swap;
+ }
+ 
+-/* Caveat Variable Font */
+-@font-face {
+-  font-family: "Caveat";
+-  src: url("/fonts/caveat-variablefont_wght.ttf") format("truetype-variations");
+-  font-weight: 400 600;
+-  font-style: normal;
+-  font-display: swap;
+-}
+-
+-@font-face {
+-  font-family: "Noto Sans";
+-  src: url("/fonts/noto-sans.ttf") format("truetype-variations");
+-  font-weight: 100 900;
+-  font-style: normal;
+-  font-display: swap;
+-}
+-
+-/* Korean noto sans */
+-@font-face {
+-  font-family: "Noto Sans Korean";
+-  src: url("/fonts/noto-sans-korean.ttf") format("truetype-variations");
+-  font-weight: 100 900;
+-  font-style: normal;
+-  font-display: swap;
+-}
+-
+-/* Japanese noto sans */
+-@font-face {
+-  font-family: "Noto Sans Japanese";
+-  src: url("/fonts/noto-sans-japanese.ttf") format("truetype-variations");
+-  font-weight: 100 900;
+-  font-style: normal;
+-  font-display: swap;
+-}
+-
+-/* Chinese noto sans */
+-@font-face {
+-  font-family: "Noto Sans Chinese";
+-  src: url("/fonts/noto-sans-chinese.ttf") format("truetype-variations");
+-  font-weight: 100 900;
+-  font-style: normal;
+-  font-display: swap;
+-}
+-
+ @layer base {
+   :root {
+-    --font-sans: "Inter";
+-    --font-signature: "Caveat";
+-    --font-noto: "Noto Sans", "Noto Sans Korean", "Noto Sans Japanese", "Noto Sans Chinese";
++    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
++    --font-signature: "Newsreader", Georgia, "Times New Roman", serif;
++    --font-noto: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+   }
+ }
+diff --git a/apps/remix/app/components/dialogs/account-delete-dialog.tsx b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
+index 74645ec..02736b0 100644
+--- a/apps/remix/app/components/dialogs/account-delete-dialog.tsx
++++ b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
+@@ -103,7 +103,7 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
+ 
+                 <DialogDescription>
+                   <Trans>
+-                    TDPdf Signing will delete <span className="font-semibold">all of your documents</span>, along with
++                    TDPdf Sign will delete <span className="font-semibold">all of your documents</span>, along with
+                     all of your completed documents, signatures, and all other resources belonging to your Account.
+                   </Trans>
+                 </DialogDescription>
+diff --git a/apps/remix/app/components/dialogs/token-create-dialog.tsx b/apps/remix/app/components/dialogs/token-create-dialog.tsx
+index 16c19ff..11ed842 100644
+--- a/apps/remix/app/components/dialogs/token-create-dialog.tsx
++++ b/apps/remix/app/components/dialogs/token-create-dialog.tsx
+@@ -171,7 +171,7 @@ export const TokenCreateDialog = ({ trigger, ...props }: TokenCreateDialogProps)
+               </DialogTitle>
+ 
+               <DialogDescription>
+-                <Trans>Use API tokens to authenticate with the TDPdf Signing API.</Trans>
++                <Trans>Use API tokens to authenticate with the TDPdf Sign API.</Trans>
+               </DialogDescription>
+             </DialogHeader>
+ 
+diff --git a/apps/remix/app/components/dialogs/webhook-create-dialog.tsx b/apps/remix/app/components/dialogs/webhook-create-dialog.tsx
+index 397649d..1f9b3da 100644
+--- a/apps/remix/app/components/dialogs/webhook-create-dialog.tsx
++++ b/apps/remix/app/components/dialogs/webhook-create-dialog.tsx
+@@ -127,7 +127,7 @@ export const WebhookCreateDialog = ({ trigger, ...props }: WebhookCreateDialogPr
+                       </FormControl>
+ 
+                       <FormDescription>
+-                        <Trans>The URL for TDPdf Signing to send webhook events to.</Trans>
++                        <Trans>The URL for TDPdf Sign to send webhook events to.</Trans>
+                       </FormDescription>
+ 
+                       <FormMessage />
+diff --git a/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx b/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx
+index 9f15015..34586d0 100644
+--- a/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx
++++ b/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx
+@@ -111,7 +111,7 @@ export const WebhookEditDialog = ({ trigger, webhook, ...props }: WebhookEditDia
+                       </FormControl>
+ 
+                       <FormDescription>
+-                        <Trans>The URL for TDPdf Signing to send webhook events to.</Trans>
++                        <Trans>The URL for TDPdf Sign to send webhook events to.</Trans>
+                       </FormDescription>
+ 
+                       <FormMessage />
+diff --git a/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx b/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx
+index f122afe..715dd21 100644
+--- a/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx
++++ b/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx
+@@ -109,7 +109,7 @@ export const AnalyticsDocumentsOverTimeCard = ({ range, query, className }: Anal
+                 fill="hsl(var(--primary))"
+                 radius={[4, 4, 0, 0]}
+                 maxBarSize={28}
+-                background={{ fill: 'hsl(var(--muted) / 0.5)', radius: 4 }}
++                background={{ fill: 'hsl(var(--ui-muted) / 0.5)', radius: 4 }}
+                 isAnimationActive={false}
+               />
+             </BarChart>
+diff --git a/apps/remix/app/components/general/branding-logo-icon.tsx b/apps/remix/app/components/general/branding-logo-icon.tsx
+index 1eb085a..e05582d 100644
+--- a/apps/remix/app/components/general/branding-logo-icon.tsx
++++ b/apps/remix/app/components/general/branding-logo-icon.tsx
+@@ -1,22 +1,13 @@
+-import { type SVGAttributes, useId } from 'react';
++import type { SVGAttributes } from 'react';
+ 
+ export type LogoProps = SVGAttributes<SVGSVGElement>;
+ 
+ /** The TDP mark on its own, for places where the full lockup does not fit. */
+ export const BrandingLogoIcon = ({ ...props }: LogoProps) => {
+-  const gradientId = `tdp-mark-${useId().replace(/:/g, '')}`;
+ 
+   return (
+     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" {...props}>
+-      <defs>
+-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+-          <stop offset="0" stopColor="#789b33" />
+-          <stop offset="0.55" stopColor="#76984c" />
+-          <stop offset="0.8" stopColor="#6d9151" />
+-          <stop offset="1" stopColor="#517b39" />
+-        </linearGradient>
+-      </defs>
+-      <rect width="512" height="512" rx="112" fill={`url(#${gradientId})`} />
++      <rect width="512" height="512" rx="112" fill="#2c7d56" />
+       <path
+         fill="#e8d265"
+         fillRule="evenodd"
+diff --git a/apps/remix/app/components/general/branding-logo.tsx b/apps/remix/app/components/general/branding-logo.tsx
+index 94896a5..df13fc0 100644
+--- a/apps/remix/app/components/general/branding-logo.tsx
++++ b/apps/remix/app/components/general/branding-logo.tsx
+@@ -1,26 +1,17 @@
+-import { type SVGAttributes, useId } from 'react';
++import type { SVGAttributes } from 'react';
+ 
+ export type LogoProps = SVGAttributes<SVGSVGElement>;
+ 
+ /**
+- * The TDPdf Signing lockup: the TDP mark and the wordmark. The mark carries its
++ * The TDPdf Sign lockup: the TDP mark and the wordmark. The mark carries its
+  * own colours; the wordmark follows `currentColor`, so it works on light and dark.
+  */
+ export const BrandingLogo = ({ ...props }: LogoProps) => {
+-  const gradientId = `tdp-mark-${useId().replace(/:/g, '')}`;
+ 
+   return (
+     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1854 320" {...props}>
+-      <defs>
+-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+-          <stop offset="0" stopColor="#789b33" />
+-          <stop offset="0.55" stopColor="#76984c" />
+-          <stop offset="0.8" stopColor="#6d9151" />
+-          <stop offset="1" stopColor="#517b39" />
+-        </linearGradient>
+-      </defs>
+       <g transform="scale(0.625)">
+-        <rect width="512" height="512" rx="112" fill={`url(#${gradientId})`} />
++        <rect width="512" height="512" rx="112" fill="#2c7d56" />
+         <path
+           fill="#e8d265"
+           fillRule="evenodd"
+diff --git a/apps/remix/app/components/general/document/document-certificate-qr-view.tsx b/apps/remix/app/components/general/document/document-certificate-qr-view.tsx
+index 719e47d..ff41ecc 100644
+--- a/apps/remix/app/components/general/document/document-certificate-qr-view.tsx
++++ b/apps/remix/app/components/general/document/document-certificate-qr-view.tsx
+@@ -76,7 +76,7 @@ export const DocumentCertificateQRView = ({
+ 
+               <DialogDescription>
+                 <Trans>
+-                  This document is available in your TDPdf Signing account. You can view more details, recipients, and
++                  This document is available in your TDPdf Sign account. You can view more details, recipients, and
+                   audit logs there.
+                 </Trans>
+               </DialogDescription>
+diff --git a/apps/remix/app/components/general/generic-error-layout.tsx b/apps/remix/app/components/general/generic-error-layout.tsx
+index 9d8a937..1f09951 100644
+--- a/apps/remix/app/components/general/generic-error-layout.tsx
++++ b/apps/remix/app/components/general/generic-error-layout.tsx
+@@ -69,10 +69,6 @@ export const GenericErrorLayout = ({
+             src={backgroundPattern}
+             alt="background pattern"
+             className="-mt-[15vh] -ml-[50vw] h-full scale-100 object-cover md:scale-100 lg:scale-[100%] dark:contrast-[70%] dark:invert dark:sepia"
+-            style={{
+-              mask: 'radial-gradient(rgba(255, 255, 255, 1) 0%, transparent 80%)',
+-              WebkitMask: 'radial-gradient(rgba(255, 255, 255, 1) 0%, transparent 80%)',
+-            }}
+           />
+         </motion.div>
+       </div>
+diff --git a/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx b/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx
+index b41c514..f0dc48a 100644
+--- a/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx
++++ b/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx
+@@ -128,7 +128,7 @@ export const OrganisationBillingBanner = () => {
+ 
+                 <DialogDescription>
+                   <Trans>
+-                    Your plan is no longer valid. Please subscribe to a new plan to continue using TDPdf Signing.
++                    Your plan is no longer valid. Please subscribe to a new plan to continue using TDPdf Sign.
+                   </Trans>
+                 </DialogDescription>
+               </DialogHeader>
+diff --git a/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx b/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx
+index f74432c..13e4be5 100644
+--- a/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx
++++ b/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx
+@@ -185,7 +185,7 @@ export const BrandingUpsell = () => {
+               animate={{ x: '240%' }}
+               transition={{ duration: 1.15, ease: 'easeOut' }}
+               className="pointer-events-none absolute inset-y-0 left-0 w-[55%]"
+-              style={{ background: `linear-gradient(105deg, transparent, ${brand.sheen}, transparent)` }}
++              style={{ backgroundColor: 'hsl(var(--primary) / 0.12)' }}
+             />
+           </div>
+         </div>
+diff --git a/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx b/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx
+index 183ad3b..618e916 100644
+--- a/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx
++++ b/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx
+@@ -203,7 +203,7 @@ export const EmailDomainsUpsell = () => {
+               animate={{ x: '240%' }}
+               transition={{ duration: 1.2, ease: 'easeOut' }}
+               className="pointer-events-none absolute inset-y-0 left-0 w-[55%]"
+-              style={{ background: 'linear-gradient(105deg, transparent, rgba(162, 231, 113, 0.32), transparent)' }}
++              style={{ backgroundColor: 'hsl(var(--primary) / 0.12)' }}
+             />
+           </div>
+         </div>
+diff --git a/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx b/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx
+index 1444c1e..db41f95 100644
+--- a/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx
++++ b/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx
+@@ -119,7 +119,7 @@ const PortalScene = ({ isStatic }: { isStatic: boolean }) => {
+             animate={{ x: '150%' }}
+             transition={{ duration: 0.85, delay: 1.75, ease: 'easeOut' }}
+             className="absolute top-0 bottom-0 left-[20%] w-3/5"
+-            style={{ background: 'linear-gradient(105deg, transparent, rgba(162, 231, 113, 0.45), transparent)' }}
++            style={{ backgroundColor: 'hsl(var(--primary) / 0.12)' }}
+           />
+         </motion.div>
+ 
+diff --git a/apps/remix/app/components/general/site-footer.tsx b/apps/remix/app/components/general/site-footer.tsx
+index 5333cd0..c9c375e 100644
+--- a/apps/remix/app/components/general/site-footer.tsx
++++ b/apps/remix/app/components/general/site-footer.tsx
+@@ -1,4 +1,8 @@
+-import { BRAND_COMPANY_NAME, BRAND_SOURCE_URL, UPSTREAM_URL } from '@documenso/lib/constants/brand';
++import {
++  BRAND_NAME,
++  BRAND_SOURCE_URL,
++  BRAND_SUPPORT_EMAIL,
++} from '@documenso/lib/constants/brand';
+ import { cn } from '@documenso/ui/lib/utils';
+ import { Trans } from '@lingui/react/macro';
+ 
+@@ -18,23 +22,29 @@ export const SiteFooter = ({ className }: SiteFooterProps) => {
+   const linkClassName = 'underline hover:text-foreground';
+ 
+   return (
+-    <footer className={cn('text-center text-muted-foreground/70 text-xs', className)}>
+-      <p>
+-        © {new Date().getFullYear()} {BRAND_COMPANY_NAME}
++    <footer className={cn('text-center text-muted-foreground text-xs', className)}>
++      <p>{BRAND_NAME} is a project of The Doodle Project.</p>
++      <p className="mt-1">
++        © {new Date().getFullYear()} The Doodle Project, LLC. All rights reserved.
+       </p>
+       <p className="mt-1">
+-        <a className={linkClassName} href={BRAND_SOURCE_URL} target="_blank" rel="noopener noreferrer">
+-          GitHub
++        <a className={linkClassName} href="https://tdpdf.com/privacy/" target="_blank" rel="noopener noreferrer">
++          <Trans>Privacy</Trans>
++        </a>
++        {' · '}
++        <a className={linkClassName} href="https://signing.tdpdf.com/changelog/" target="_blank" rel="noopener noreferrer">
++          <Trans>Changelog</Trans>
+         </a>
+         {' · '}
+-        <Trans>
+-          Based on{' '}
+-          <a className={linkClassName} href={UPSTREAM_URL} target="_blank" rel="noopener noreferrer">
+-            Documenso
+-          </a>{' '}
+-          (AGPL-3.0)
+-        </Trans>
++        <a className={linkClassName} href={`mailto:${BRAND_SUPPORT_EMAIL}`}>
++          <Trans>Contact</Trans>
++        </a>
++        {' · '}
++        <a className={linkClassName} href={BRAND_SOURCE_URL} target="_blank" rel="noopener noreferrer">
++          <Trans>Source code (AGPL-3.0)</Trans>
++        </a>
+       </p>
++      <p className="mt-1">Based on Documenso.</p>
+     </footer>
+   );
+ };
+diff --git a/apps/remix/app/routes/_profile+/p.$url.tsx b/apps/remix/app/routes/_profile+/p.$url.tsx
+index e8998cb..5bc5377 100644
+--- a/apps/remix/app/routes/_profile+/p.$url.tsx
++++ b/apps/remix/app/routes/_profile+/p.$url.tsx
+@@ -128,7 +128,7 @@ export default function PublicProfilePage({ loaderData }: Route.ComponentProps)
+             {!user?.id && (
+               <span className="mt-2 inline-block">
+                 <Trans>
+-                  While waiting for them to do so you can create your own TDPdf Signing account and get started with
++                  While waiting for them to do so you can create your own TDPdf Sign account and get started with
+                   document signing right away.
+                 </Trans>
+               </span>
+diff --git a/apps/remix/app/routes/_recipient+/_layout.tsx b/apps/remix/app/routes/_recipient+/_layout.tsx
+index ebe26d9..33244c3 100644
+--- a/apps/remix/app/routes/_recipient+/_layout.tsx
++++ b/apps/remix/app/routes/_recipient+/_layout.tsx
+@@ -14,7 +14,7 @@ import type { Route } from './+types/_layout';
+ 
+ export function meta() {
+   return [
+-    { title: i18n._(msg`Sign Document - TDPdf Signing`) },
++    { title: i18n._(msg`Sign Document - TDPdf Sign`) },
+     { name: 'robots', content: 'noindex, nofollow, noarchive, nosnippet, noimageindex' },
+   ];
+ }
+diff --git a/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx b/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx
+index 205adb6..3b7efe9 100644
+--- a/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx
++++ b/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx
+@@ -481,7 +481,7 @@ const SigningPageV1 = ({ data }: { data: Awaited<ReturnType<typeof handleV1Loade
+               <Trans>
+                 Want to send signing links like this one?{' '}
+                 <Link to={BRAND_SITE_URL} className="text-documenso-700 hover:text-documenso-600">
+-                  Check out TDPdf Signing
++                  Check out TDPdf Sign
+                 </Link>
+                 .
+               </Trans>
+@@ -581,7 +581,7 @@ const SigningPageV2 = ({ data }: { data: Awaited<ReturnType<typeof handleV2Loade
+               <Trans>
+                 Want to send signing links like this one?{' '}
+                 <Link to={BRAND_SITE_URL} className="text-documenso-700 hover:text-documenso-600">
+-                  Check out TDPdf Signing
++                  Check out TDPdf Sign
+                 </Link>
+                 .
+               </Trans>
+diff --git a/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx b/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx
+index 4ab3e43..a6e961a 100644
+--- a/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx
++++ b/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx
+@@ -28,10 +28,10 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
+ 
+   const baseUrl = NEXT_PUBLIC_WEBAPP_URL();
+ 
+-  const [interSemiBold, interRegular, caveatRegular] = await Promise.all([
++  const [interSemiBold, interRegular, signatureFont] = await Promise.all([
+     fetch(new URL(`${baseUrl}/fonts/inter-semibold.ttf`, import.meta.url)).then(async (res) => res.arrayBuffer()),
+     fetch(new URL(`${baseUrl}/fonts/inter-regular.ttf`, import.meta.url)).then(async (res) => res.arrayBuffer()),
+-    fetch(new URL(`${baseUrl}/fonts/caveat-regular.ttf`, import.meta.url)).then(async (res) => res.arrayBuffer()),
++    fetch(new URL(`${baseUrl}/fonts/newsreader-italic.woff`, import.meta.url)).then(async (res) => res.arrayBuffer()),
+   ]);
+ 
+   const recipientOrSender = await getRecipientOrSenderByShareLinkSlug({
+@@ -120,7 +120,7 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
+             justifyContent: 'center',
+             textAlign: 'center',
+             color: '#64748b',
+-            fontFamily: 'Caveat',
++            fontFamily: 'Newsreader',
+             fontSize: Math.max(Math.min((CARD_WIDTH * 1.5) / signatureName.length, 80), 36),
+             top: CARD_OFFSET_TOP,
+             left: CARD_OFFSET_LEFT,
+@@ -160,8 +160,8 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
+       height: IMAGE_SIZE.height,
+       fonts: [
+         {
+-          name: 'Caveat',
+-          data: caveatRegular,
++          name: 'Newsreader',
++          data: signatureFont,
+           style: 'italic',
+         },
+         {
+diff --git a/apps/remix/app/routes/_unauthenticated+/_layout.tsx b/apps/remix/app/routes/_unauthenticated+/_layout.tsx
+index 069a5ed..e9eedd5 100644
+--- a/apps/remix/app/routes/_unauthenticated+/_layout.tsx
++++ b/apps/remix/app/routes/_unauthenticated+/_layout.tsx
+@@ -13,10 +13,6 @@ export default function Layout() {
+             src={backgroundPattern}
+             alt="background pattern"
+             className="dark:brightness-95 dark:contrast-[70%] dark:invert dark:sepia"
+-            style={{
+-              mask: 'radial-gradient(rgba(255, 255, 255, 1) 0%, transparent 80%)',
+-              WebkitMask: 'radial-gradient(rgba(255, 255, 255, 1) 0%, transparent 80%)',
+-            }}
+           />
+         </div>
+ 
+diff --git a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
+index 7018941..c8ae3b0 100644
+--- a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
++++ b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
+@@ -16,7 +16,7 @@ export default function SignatureDisclosure() {
+         </h2>
+         <p>
+           <Trans>
+-            Thank you for using TDPdf Signing to perform your electronic document signing. The purpose of this
++            Thank you for using TDPdf Sign to perform your electronic document signing. The purpose of this
+             disclosure is to inform you about the process, legality, and your rights regarding the use of electronic
+             signatures on our platform. By opting to use an electronic signature, you are agreeing to the terms and
+             conditions outlined below.
+@@ -127,7 +127,7 @@ export default function SignatureDisclosure() {
+         </h2>
+         <p>
+           <Trans>
+-            By proceeding to use the electronic signature service provided by TDPdf Signing, you affirm that you have
++            By proceeding to use the electronic signature service provided by TDPdf Sign, you affirm that you have
+             read and understood this disclosure. You agree to all terms and conditions related to the use of electronic
+             signatures and electronic transactions as outlined herein.
+           </Trans>
+diff --git a/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx b/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx
+index 4f8d1ba..d1b8022 100644
+--- a/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx
++++ b/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx
+@@ -207,7 +207,7 @@ export default function OrganisationSignIn({ loaderData }: Route.ComponentProps)
+ 
+         <div className="mt-1 flex items-center justify-center text-muted-foreground text-xs">
+           <Link to="/signin">
+-            <Trans>Return to TDPdf Signing sign in page here</Trans>
++            <Trans>Return to TDPdf Sign sign in page here</Trans>
+           </Link>
+         </div>
+       </div>
+diff --git a/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx b/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx
+index 9df24a7..10e9649 100644
+--- a/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx
++++ b/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx
+@@ -276,7 +276,7 @@ const PendingInvitation = ({
+ 
+         <p className="mt-2 mb-4 text-muted-foreground text-sm">
+           <Trans>
+-            You have been invited to join <strong>{organisationName}</strong> on TDPdf Signing.
++            You have been invited to join <strong>{organisationName}</strong> on TDPdf Sign.
+           </Trans>
+         </p>
+ 
+diff --git a/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx b/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx
+index ce0697d..e41b47e 100644
+--- a/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx
++++ b/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx
+@@ -142,7 +142,7 @@ export default function VerifyEmailPage({ loaderData }: Route.ComponentProps) {
+             </h2>
+ 
+             <p className="mt-4 text-muted-foreground">
+-              <Trans>Your email has been successfully confirmed! You can now use all features of TDPdf Signing.</Trans>
++              <Trans>Your email has been successfully confirmed! You can now use all features of TDPdf Sign.</Trans>
+             </p>
+ 
+             <Button className="mt-4" asChild>
+@@ -167,7 +167,7 @@ export default function VerifyEmailPage({ loaderData }: Route.ComponentProps) {
+             </h2>
+ 
+             <p className="mt-4 text-muted-foreground">
+-              <Trans>Your email has already been confirmed. You can now use all features of TDPdf Signing.</Trans>
++              <Trans>Your email has already been confirmed. You can now use all features of TDPdf Sign.</Trans>
+             </p>
+ 
+             <Button className="mt-4" asChild>
+diff --git a/apps/remix/app/utils/meta.ts b/apps/remix/app/utils/meta.ts
+index 3efc42d..7b0406d 100644
+--- a/apps/remix/app/utils/meta.ts
++++ b/apps/remix/app/utils/meta.ts
+@@ -4,7 +4,7 @@ import { i18n, type MessageDescriptor } from '@lingui/core';
+ 
+ export const appMetaTags = (title?: MessageDescriptor) => {
+   const description =
+-    'Send, sign and track documents with a timestamped digital signature. TDPdf Signing is the signing service behind TDPdf.';
++    'Send, sign and track documents with a timestamped digital signature. TDPdf Sign is the signing service behind TDPdf.';
+ 
+   return [
+     {
+@@ -16,7 +16,7 @@ export const appMetaTags = (title?: MessageDescriptor) => {
+     },
+     {
+       name: 'keywords',
+-      content: 'TDPdf, TDPdf Signing, document signing, electronic signature, digital signature, PDF signing',
++      content: 'TDPdf, TDPdf Sign, document signing, electronic signature, digital signature, PDF signing',
+     },
+     {
+       name: 'author',
+diff --git a/apps/remix/public/fonts/OFL-Newsreader.txt b/apps/remix/public/fonts/OFL-Newsreader.txt
+new file mode 100644
+index 0000000..03ad13c
+--- /dev/null
++++ b/apps/remix/public/fonts/OFL-Newsreader.txt
+@@ -0,0 +1,93 @@
++Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader) Newsreader-Italic[opsz,wght].ttf: Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++This license is copied below, and is also available with a FAQ at:
++http://scripts.sil.org/OFL
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded,
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+diff --git a/apps/remix/public/fonts/newsreader-italic.woff b/apps/remix/public/fonts/newsreader-italic.woff
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e0dd5aec115754482d26c18dabd2d724dc60a30
+GIT binary patch
+literal 30876
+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
+DQ{fCb
+
+literal 0
+HcmV?d00001
+
+diff --git a/apps/remix/public/fonts/newsreader-italic.woff2 b/apps/remix/public/fonts/newsreader-italic.woff2
+new file mode 100644
+index 0000000000000000000000000000000000000000..a662767db6000b69cc0cb3d6e6888dfd056aa5ef
+GIT binary patch
+literal 24340
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/docker/Dockerfile b/docker/Dockerfile
+index a7f5950..767aca3 100644
+--- a/docker/Dockerfile
++++ b/docker/Dockerfile
+@@ -92,6 +92,12 @@ ENV NODE_OPTIONS="--max-old-space-size=8192"
+ 
+ RUN npx turbo run build --filter=@documenso/remix...
+ 
++# TDPdf fork (fleet brand rules, STANDARD 8): rename the upstream product in the built output, put the brand
++# font stack on form controls and colours behind tokens. Runs on the build, not the source, so upstream
++# strings and compiled translation catalogs need no per-string patch.
++COPY ./docker/brand-rewrite.mjs /tmp/brand-rewrite.mjs
++RUN node /tmp/brand-rewrite.mjs apps/remix/build
++
+ ###########################
+ #     RUNNER CONTAINER    #
+ ###########################
+diff --git a/docker/brand-rewrite.mjs b/docker/brand-rewrite.mjs
+new file mode 100644
+index 0000000..abf80b2
+--- /dev/null
++++ b/docker/brand-rewrite.mjs
+@@ -0,0 +1,76 @@
++#!/usr/bin/env node
++// TDPdf fork: fleet brand rules (STANDARD 8) applied to the BUILT app, so the 2,000-odd upstream strings and
++// compiled translation catalogs never need a source patch each.
++//
++//   node docker/brand-rewrite.mjs <build dir> [<build dir> ...]     (run in the installer stage after `turbo run build`)
++//
++// Text files under each dir (js, mjs, cjs, css, html, json, webmanifest, svg, txt, xml):
++//   * the upstream name "Documenso" becomes "TDPdf Sign" everywhere except the credit line "Based on Documenso."
++//   * Caveat (a banned handwriting face, STANDARD 8.2) is deleted from the output; typed signatures use Newsreader
++//   * the retired spelling "TDPdf Signing" becomes "TDPdf Sign"
++//   * CSS: `font-family: inherit` (Tailwind's form-control reset) becomes the system UI stack, and every #hex colour
++//     outside the twelve brand tokens becomes rgb(): the brand check wants colours only in tokens.
++// Idempotent. Prints one line per changed file kind. Exits 1 if a directory is missing.
++import fs from 'node:fs';
++import path from 'node:path';
++
++const TEXT = /\.(?:m?js|cjs|css|html|json|webmanifest|svg|txt|xml)$/i;
++const SKIP = /\.map$/i;
++const SYSTEM_STACK = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
++const TOKEN_DECL = /--(?:ink|muted|paper|surface|rule|ok|warn|danger|brand|on-brand|accent|focus)\s*:\s*#[0-9a-fA-F]{6}\s*;?/g;
++
++const protect = (text, re, tag) => {
++  const kept = [];
++  const out = text.replace(re, (m) => `\u0000${tag}${kept.push(m) - 1}\u0000`);
++  return { out, restore: (t) => t.replace(new RegExp(`\\u0000${tag}(\\d+)\\u0000`, 'g'), (_, i) => kept[Number(i)]) };
++};
++
++const hexToRgb = (hex) => {
++  let h = hex.slice(1);
++  if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join('');
++  const n = (i) => parseInt(h.slice(i, i + 2), 16);
++  const [r, g, b] = [n(0), n(2), n(4)];
++  if (h.length === 8) return `rgb(${r} ${g} ${b} / ${(n(6) / 255).toFixed(3).replace(/\.?0+$/, '')})`;
++  return `rgb(${r} ${g} ${b})`;
++};
++
++export const rewrite = (text, file) => {
++  let t = text;
++  const credit = protect(t, /Based on Documenso\./g, 'C');
++  t = credit.out;
++  t = t.replace(/(?<![\w])Documenso(?![\w])/g, 'TDPdf Sign').replace(/TDPdf Signing/g, 'TDPdf Sign');
++  if (/\.css$/i.test(file)) {
++    t = t.replace(/font-family:\s*inherit/g, `font-family:${SYSTEM_STACK}`);
++    const tokens = protect(t, TOKEN_DECL, 'T');
++    const urls = protect(tokens.out, /url\([^)]*\)/g, 'U');
++    // #xxx colours in declaration values; the lookbehind keeps selectors like `.a#b` and `&#`-style entities out.
++    const colours = urls.out.replace(/(?<=[\s:,(])#([0-9a-fA-F]{3,8})(?![\w-])/g, (m, h) =>
++      [3, 4, 6, 8].includes(h.length) ? hexToRgb(m) : m);
++    t = tokens.restore(urls.restore(colours));
++  }
++  return credit.restore(t);
++};
++
++const walk = (d) =>
++  fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
++    const p = path.join(d, e.name);
++    return e.isDirectory() ? (e.name === 'node_modules' ? [] : walk(p)) : [p];
++  });
++
++if (import.meta.url === `file://${process.argv[1]}`) {
++  const dirs = process.argv.slice(2);
++  if (!dirs.length) { console.error('usage: brand-rewrite.mjs <build dir>...'); process.exit(1); }
++  let changed = 0;
++  let scanned = 0;
++  for (const d of dirs) {
++    if (!fs.existsSync(d)) { console.error(`brand-rewrite: no such directory: ${d}`); process.exit(1); }
++    for (const f of walk(d).filter((x) => /(^|[\\/])fonts[\\/]caveat[^\\/]*$/i.test(x))) fs.rmSync(f);
++    for (const f of walk(d).filter((x) => TEXT.test(x) && !SKIP.test(x))) {
++      scanned++;
++      const before = fs.readFileSync(f, 'utf8');
++      const after = rewrite(before, f);
++      if (after !== before) { fs.writeFileSync(f, after); changed++; }
++    }
++  }
++  console.log(`brand-rewrite: ${changed} of ${scanned} text files changed`);
++}
+diff --git a/docker/brand-rewrite.test.mjs b/docker/brand-rewrite.test.mjs
+new file mode 100644
+index 0000000..853bb4c
+--- /dev/null
++++ b/docker/brand-rewrite.test.mjs
+@@ -0,0 +1,33 @@
++// node --test docker/brand-rewrite.test.mjs
++import assert from 'node:assert/strict';
++import test from 'node:test';
++
++import { rewrite } from './brand-rewrite.mjs';
++
++test('renames the upstream product and the retired spelling', () => {
++  assert.equal(rewrite('Welcome to Documenso! Documenso\'s API', 'a.js'), "Welcome to TDPdf Sign! TDPdf Sign's API");
++  assert.equal(rewrite('TDPdf Signing', 'a.js'), 'TDPdf Sign');
++});
++
++test('keeps the credit line and word-bound identifiers', () => {
++  assert.equal(rewrite('Based on Documenso.', 'a.js'), 'Based on Documenso.');
++  assert.equal(rewrite('DocumensoRouter documenso Documenso2', 'a.js'), 'DocumensoRouter documenso Documenso2');
++  assert.equal(rewrite('Based on Documenso. Built on Documenso', 'a.js'), 'Based on Documenso. Built on TDPdf Sign');
++});
++
++test('CSS: form-control font reset, colours behind rgb(), tokens untouched', () => {
++  const css = ':root{--ink:#1f2430;--brand:#2c7d56;--x:#fff}button{font-family:inherit;color:#9ca3af;background:#0000}a{fill:url(#grad)}';
++  const out = rewrite(css, 'app.css');
++  assert.match(out, /--ink:#1f2430/);
++  assert.match(out, /--brand:#2c7d56/);
++  assert.match(out, /--x:rgb\(255 255 255\)/);
++  assert.match(out, /font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif/);
++  assert.match(out, /color:rgb\(156 163 175\)/);
++  assert.match(out, /background:rgb\(0 0 0 \/ 0\)/);
++  assert.match(out, /url\(#grad\)/);
++});
++
++test('is idempotent', () => {
++  const once = rewrite('Documenso #fff Based on Documenso.', 'x.css');
++  assert.equal(rewrite(once, 'x.css'), once);
++});
+diff --git a/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts b/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts
+index f28e8e1..272e41f 100644
+--- a/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts
++++ b/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts
+@@ -62,7 +62,7 @@ test('[WEBHOOKS]: create webhook', async ({ page }) => {
+   await page.getByText('document.created').click();
+ 
+   // Click outside the triggers field to close the dropdown
+-  await page.getByText('The URL for TDPdf Signing to send webhook events to.').click();
++  await page.getByText('The URL for TDPdf Sign to send webhook events to.').click();
+ 
+   // Fill in the form
+   await page.getByLabel('Secret').fill('secret');
+@@ -240,7 +240,7 @@ test('[WEBHOOKS]: update webhook', async ({ page }) => {
+   await page.waitForTimeout(200);
+ 
+   // Click outside to close the dropdown
+-  await page.getByText('The URL for TDPdf Signing to send webhook events to.').click();
++  await page.getByText('The URL for TDPdf Sign to send webhook events to.').click();
+ 
+   // Submit the form
+   await page.getByRole('button', { name: 'Update' }).click();
+diff --git a/packages/assets/site.webmanifest b/packages/assets/site.webmanifest
+index e396612..a0cc6f7 100644
+--- a/packages/assets/site.webmanifest
++++ b/packages/assets/site.webmanifest
+@@ -1,6 +1,6 @@
+ {
+-  "name": "TDPdf Signing",
+-  "short_name": "TDPdf Signing",
++  "name": "TDPdf Sign",
++  "short_name": "TDPdf Sign",
+   "icons": [
+     {
+       "src": "/android-chrome-192x192.png",
+diff --git a/packages/email/template-components/template-admin-user-created.tsx b/packages/email/template-components/template-admin-user-created.tsx
+index 428df50..e376f36 100644
+--- a/packages/email/template-components/template-admin-user-created.tsx
++++ b/packages/email/template-components/template-admin-user-created.tsx
+@@ -15,11 +15,11 @@ export const TemplateAdminUserCreated = ({ resetPasswordLink, assetBaseUrl }: Te
+ 
+       <Section className="flex-row items-center justify-center">
+         <Text className="mx-auto mb-0 max-w-[80%] text-center font-semibold text-foreground text-lg">
+-          <Trans>Welcome to TDPdf Signing!</Trans>
++          <Trans>Welcome to TDPdf Sign!</Trans>
+         </Text>
+ 
+         <Text className="my-1 text-center text-base text-muted-foreground">
+-          <Trans>An administrator has created a TDPdf Signing account for you.</Trans>
++          <Trans>An administrator has created a TDPdf Sign account for you.</Trans>
+         </Text>
+ 
+         <Text className="my-1 text-center text-base text-muted-foreground">
+diff --git a/packages/email/template-components/template-branding-logo.tsx b/packages/email/template-components/template-branding-logo.tsx
+index 80ec8ac..9746ca3 100644
+--- a/packages/email/template-components/template-branding-logo.tsx
++++ b/packages/email/template-components/template-branding-logo.tsx
+@@ -13,7 +13,7 @@ export type TemplateBrandingLogoProps = {
+  *
+  * - When custom branding is enabled with a logo, the branding logo is shown.
+  *   If a safe (http/https) Brand Website is configured, the logo links to it.
+- * - Otherwise the TDPdf Signing logo is shown.
++ * - Otherwise the TDPdf Sign logo is shown.
+  */
+ export const TemplateBrandingLogo = ({ assetBaseUrl, className = 'mb-4 h-6' }: TemplateBrandingLogoProps) => {
+   const branding = useBranding();
+@@ -23,7 +23,7 @@ export const TemplateBrandingLogo = ({ assetBaseUrl, className = 'mb-4 h-6' }: T
+   if (!hasCustomBrandingLogo) {
+     const logoUrl = getEmailAssetUrl(assetBaseUrl, 'static/logo.png');
+ 
+-    return <Img src={logoUrl} alt="TDPdf Signing Logo" className={className} />;
++    return <Img src={logoUrl} alt="TDPdf Sign Logo" className={className} />;
+   }
+ 
+   const brandingLogo = <Img src={branding.brandingLogo} alt="Branding Logo" className={className} />;
+diff --git a/packages/email/template-components/template-confirmation-email.tsx b/packages/email/template-components/template-confirmation-email.tsx
+index a9a4e82..2033b5f 100644
+--- a/packages/email/template-components/template-confirmation-email.tsx
++++ b/packages/email/template-components/template-confirmation-email.tsx
+@@ -15,7 +15,7 @@ export const TemplateConfirmationEmail = ({ confirmationLink, assetBaseUrl }: Te
+ 
+       <Section className="flex-row items-center justify-center">
+         <Text className="mx-auto mb-0 max-w-[80%] text-center font-semibold text-foreground text-lg">
+-          <Trans>Welcome to TDPdf Signing!</Trans>
++          <Trans>Welcome to TDPdf Sign!</Trans>
+         </Text>
+ 
+         <Text className="my-1 text-center text-base text-muted-foreground">
+diff --git a/packages/email/template-components/template-document-image.tsx b/packages/email/template-components/template-document-image.tsx
+index f6e9716..9578ce3 100644
+--- a/packages/email/template-components/template-document-image.tsx
++++ b/packages/email/template-components/template-document-image.tsx
+@@ -16,7 +16,7 @@ export const TemplateDocumentImage = ({ assetBaseUrl, className }: TemplateDocum
+           <Img
+             className="mx-auto h-42"
+             src={getEmailAssetUrl(assetBaseUrl, 'static/document.png')}
+-            alt="TDPdf Signing"
++            alt="TDPdf Sign"
+           />
+         </Column>
+ 
+diff --git a/packages/email/template-components/template-footer.tsx b/packages/email/template-components/template-footer.tsx
+index 3efbbc9..924538c 100644
+--- a/packages/email/template-components/template-footer.tsx
++++ b/packages/email/template-components/template-footer.tsx
+@@ -35,7 +35,7 @@ export const TemplateFooter = ({ isDocument = true, reportUrl }: TemplateFooterP
+           <Trans>
+             This document was sent using{' '}
+             <Link className="text-primary" href={BRAND_SITE_URL}>
+-              TDPdf Signing
++              TDPdf Sign
+             </Link>
+             .
+           </Trans>
+diff --git a/packages/email/templates/admin-user-created.tsx b/packages/email/templates/admin-user-created.tsx
+index a27de56..099e7af 100644
+--- a/packages/email/templates/admin-user-created.tsx
++++ b/packages/email/templates/admin-user-created.tsx
+@@ -13,7 +13,7 @@ export const AdminUserCreatedTemplate = ({
+ }: TemplateAdminUserCreatedProps) => {
+   const { _ } = useLingui();
+ 
+-  const previewText = msg`Set your password for TDPdf Signing`;
++  const previewText = msg`Set your password for TDPdf Sign`;
+ 
+   return (
+     <Html>
+@@ -26,7 +26,7 @@ export const AdminUserCreatedTemplate = ({
+             <Section>
+               <Img
+                 src={getEmailAssetUrl(assetBaseUrl, 'static/logo.png')}
+-                alt="TDPdf Signing Logo"
++                alt="TDPdf Sign Logo"
+                 className="mb-4 h-6"
+               />
+ 
+diff --git a/packages/email/templates/confirm-team-email.tsx b/packages/email/templates/confirm-team-email.tsx
+index fc22489..7e4ce53 100644
+--- a/packages/email/templates/confirm-team-email.tsx
++++ b/packages/email/templates/confirm-team-email.tsx
+@@ -25,7 +25,7 @@ export const ConfirmTeamEmailTemplate = ({
+ }: ConfirmTeamEmailProps) => {
+   const { _ } = useLingui();
+ 
+-  const previewText = msg`Accept team email request for ${teamName} on TDPdf Signing`;
++  const previewText = msg`Accept team email request for ${teamName} on TDPdf Sign`;
+ 
+   return (
+     <Html>
+@@ -49,7 +49,7 @@ export const ConfirmTeamEmailTemplate = ({
+               <Text className="text-center text-base">
+                 <Trans>
+                   <span className="font-bold">{teamName}</span> has requested to use your email address for their team
+-                  on TDPdf Signing.
++                  on TDPdf Sign.
+                 </Trans>
+               </Text>
+ 
+@@ -78,7 +78,7 @@ export const ConfirmTeamEmailTemplate = ({
+ 
+                 <Text className="mt-2 text-sm">
+                   <Trans>
+-                    You can revoke access at any time in your team settings on TDPdf Signing{' '}
++                    You can revoke access at any time in your team settings on TDPdf Sign{' '}
+                     <Link href={`${baseUrl}/settings/teams`}>here</Link>.
+                   </Trans>
+                 </Text>
+diff --git a/packages/email/templates/organisation-account-link-confirmation.tsx b/packages/email/templates/organisation-account-link-confirmation.tsx
+index e0de283..4f480cc 100644
+--- a/packages/email/templates/organisation-account-link-confirmation.tsx
++++ b/packages/email/templates/organisation-account-link-confirmation.tsx
+@@ -25,7 +25,7 @@ export const OrganisationAccountLinkConfirmationTemplate = ({
+   const previewText =
+     type === 'create'
+       ? msg`A request has been made to create an account for you`
+-      : msg`A request has been made to link your TDPdf Signing account`;
++      : msg`A request has been made to link your TDPdf Sign account`;
+ 
+   return (
+     <Html>
+@@ -46,7 +46,7 @@ export const OrganisationAccountLinkConfirmationTemplate = ({
+                 {type === 'create' ? (
+                   <Trans>Account creation request</Trans>
+                 ) : (
+-                  <Trans>Link your TDPdf Signing account</Trans>
++                  <Trans>Link your TDPdf Sign account</Trans>
+                 )}
+               </Text>
+ 
+@@ -87,7 +87,7 @@ export const OrganisationAccountLinkConfirmationTemplate = ({
+ 
+                 <Text className="mt-2 text-sm">
+                   <Trans>
+-                    You can unlink your account at any time in your security settings on TDPdf Signing{' '}
++                    You can unlink your account at any time in your security settings on TDPdf Sign{' '}
+                     <Link href={`${assetBaseUrl}/settings/security/linked-accounts`}>here.</Link>
+                   </Trans>
+                 </Text>
+diff --git a/packages/email/templates/organisation-invite.tsx b/packages/email/templates/organisation-invite.tsx
+index b448e78..237a4c6 100644
+--- a/packages/email/templates/organisation-invite.tsx
++++ b/packages/email/templates/organisation-invite.tsx
+@@ -24,7 +24,7 @@ export const OrganisationInviteEmailTemplate = ({
+ }: OrganisationInviteEmailProps) => {
+   const { _ } = useLingui();
+ 
+-  const previewText = msg`Accept invitation to join an organisation on TDPdf Signing`;
++  const previewText = msg`Accept invitation to join an organisation on TDPdf Sign`;
+ 
+   return (
+     <Html>
+@@ -42,7 +42,7 @@ export const OrganisationInviteEmailTemplate = ({
+ 
+             <Section className="p-2 text-muted-foreground">
+               <Text className="text-center font-medium text-foreground text-lg">
+-                <Trans>Join {organisationName} on TDPdf Signing</Trans>
++                <Trans>Join {organisationName} on TDPdf Sign</Trans>
+               </Text>
+ 
+               <Text className="my-1 text-center text-base">
+diff --git a/packages/email/templates/organisation-join.tsx b/packages/email/templates/organisation-join.tsx
+index 57ac883..5dee803 100644
+--- a/packages/email/templates/organisation-join.tsx
++++ b/packages/email/templates/organisation-join.tsx
+@@ -26,7 +26,7 @@ export const OrganisationJoinEmailTemplate = ({
+ }: OrganisationJoinEmailProps) => {
+   const { _ } = useLingui();
+ 
+-  const previewText = msg`A member has joined your organisation on TDPdf Signing`;
++  const previewText = msg`A member has joined your organisation on TDPdf Sign`;
+ 
+   return (
+     <Html>
+diff --git a/packages/email/templates/organisation-leave.tsx b/packages/email/templates/organisation-leave.tsx
+index c2dbec1..0b3ea90 100644
+--- a/packages/email/templates/organisation-leave.tsx
++++ b/packages/email/templates/organisation-leave.tsx
+@@ -26,7 +26,7 @@ export const OrganisationLeaveEmailTemplate = ({
+ }: OrganisationLeaveEmailProps) => {
+   const { _ } = useLingui();
+ 
+-  const previewText = msg`A member has left your organisation on TDPdf Signing`;
++  const previewText = msg`A member has left your organisation on TDPdf Sign`;
+ 
+   return (
+     <Html>
+diff --git a/packages/email/templates/team-email-removed.tsx b/packages/email/templates/team-email-removed.tsx
+index f5fe3a5..c480bcd 100644
+--- a/packages/email/templates/team-email-removed.tsx
++++ b/packages/email/templates/team-email-removed.tsx
+@@ -25,7 +25,7 @@ export const TeamEmailRemovedTemplate = ({
+ }: TeamEmailRemovedTemplateProps) => {
+   const { _ } = useLingui();
+ 
+-  const previewText = msg`Team email removed for ${teamName} on TDPdf Signing`;
++  const previewText = msg`Team email removed for ${teamName} on TDPdf Sign`;
+ 
+   return (
+     <Html>
+diff --git a/packages/lib/constants/brand.ts b/packages/lib/constants/brand.ts
+index 42ac746..f4c9685 100644
+--- a/packages/lib/constants/brand.ts
++++ b/packages/lib/constants/brand.ts
+@@ -6,7 +6,7 @@
+  * obliges a modified version offered over a network to tell its users where
+  * the corresponding source is.
+  */
+-export const BRAND_NAME = 'TDPdf Signing';
++export const BRAND_NAME = 'TDPdf Sign';
+ 
+ export const BRAND_COMPANY_NAME = 'The Doodle Project LLC';
+ 
+diff --git a/packages/lib/constants/pdf.test.ts b/packages/lib/constants/pdf.test.ts
+index dc9f5e7..8e82a0d 100644
+--- a/packages/lib/constants/pdf.test.ts
++++ b/packages/lib/constants/pdf.test.ts
+@@ -3,19 +3,19 @@ import { describe, expect, it } from 'vitest';
+ import { getSignatureFontFamily } from './pdf';
+ 
+ describe('getSignatureFontFamily', () => {
+-  const expectCaveat = (family: string) => expect(family).toBe('Caveat');
++  const expectSignatureFace = (family: string) => expect(family).toBe('Newsreader');
+   const expectNotoChain = (family: string) => {
+     expect(family).toContain('"Noto Sans"');
+     expect(family).toContain('"Noto Sans Chinese"');
+     expect(family).toContain('"Noto Sans Japanese"');
+     expect(family).toContain('"Noto Sans Korean"');
+     expect(family).toContain('sans-serif');
+-    expect(family).not.toContain('Caveat');
++    expect(family).not.toContain('Newsreader');
+   };
+ 
+-  it('returns Caveat for ASCII-only text', () => {
+-    expectCaveat(getSignatureFontFamily('John Doe'));
+-    expectCaveat(getSignatureFontFamily(''));
++  it('returns the signature face for ASCII-only text', () => {
++    expectSignatureFace(getSignatureFontFamily('John Doe'));
++    expectSignatureFace(getSignatureFontFamily(''));
+   });
+ 
+   it('returns the Noto chain for any non-ASCII character', () => {
+diff --git a/packages/lib/constants/pdf.ts b/packages/lib/constants/pdf.ts
+index 6aa56a6..eb31b57 100644
+--- a/packages/lib/constants/pdf.ts
++++ b/packages/lib/constants/pdf.ts
+@@ -7,9 +7,9 @@ export const DEFAULT_SIGNATURE_TEXT_FONT_SIZE = 18;
+ export const MIN_STANDARD_FONT_SIZE = 8;
+ export const MIN_HANDWRITING_FONT_SIZE = 20;
+ 
+-export const CAVEAT_FONT_PATH = () => `${NEXT_PUBLIC_WEBAPP_URL()}/fonts/caveat.ttf`;
++export const SIGNATURE_FONT_PATH = () => `${NEXT_PUBLIC_WEBAPP_URL()}/fonts/newsreader-italic.woff`;
+ 
+-const SIGNATURE_FONT_FAMILY_CAVEAT = 'Caveat';
++const SIGNATURE_FONT_FAMILY_SIGNATURE = 'Newsreader';
+ 
+ // CN-before-JP: the JP Noto file's Han glyphs use JP shapes, so pure-CN
+ // text would otherwise render with JP forms. Family names sync with
+@@ -21,7 +21,7 @@ const isASCII = (str: string) => /^\p{ASCII}*$/u.test(str);
+ 
+ // Deliberately never mix handwriting + sans-serif within one signature.
+ export const getSignatureFontFamily = (typedSignatureText: string): string =>
+-  isASCII(typedSignatureText) ? SIGNATURE_FONT_FAMILY_CAVEAT : SIGNATURE_FONT_FAMILY_NOTO;
++  isASCII(typedSignatureText) ? SIGNATURE_FONT_FAMILY_SIGNATURE : SIGNATURE_FONT_FAMILY_NOTO;
+ 
+ export const PDF_SIZE_A4_72PPI = {
+   width: 595,
+diff --git a/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts b/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts
+index b7a1300..c1c9d71 100644
+--- a/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts
++++ b/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts
+@@ -60,7 +60,7 @@ export const run = async ({ payload, io }: { payload: TSendAdminUserCreatedEmail
+       name: user.name || '',
+     },
+     from: DOCUMENSO_INTERNAL_EMAIL,
+-    subject: i18n._(msg`Welcome to TDPdf Signing`),
++    subject: i18n._(msg`Welcome to TDPdf Sign`),
+     html,
+     text,
+   });
+diff --git a/packages/lib/server-only/organisation/create-organisation-member-invites.ts b/packages/lib/server-only/organisation/create-organisation-member-invites.ts
+index 4f17267..c13d851 100644
+--- a/packages/lib/server-only/organisation/create-organisation-member-invites.ts
++++ b/packages/lib/server-only/organisation/create-organisation-member-invites.ts
+@@ -193,7 +193,7 @@ export const sendOrganisationMemberInviteEmail = async ({
+   await emailTransport.sendMail({
+     to: email,
+     from: senderEmail,
+-    subject: i18n._(msg`You have been invited to join ${organisation.name} on TDPdf Signing`),
++    subject: i18n._(msg`You have been invited to join ${organisation.name} on TDPdf Sign`),
+     html,
+     text,
+   });
+diff --git a/packages/lib/server-only/pdf/helpers.ts b/packages/lib/server-only/pdf/helpers.ts
+index afe53e1..d09f1b4 100644
+--- a/packages/lib/server-only/pdf/helpers.ts
++++ b/packages/lib/server-only/pdf/helpers.ts
+@@ -14,10 +14,10 @@ import { match } from 'ts-pattern';
+ export const ensureFontLibrary = () => {
+   const fontPath = path.join(process.cwd(), 'public/fonts');
+ 
+-  if (!FontLibrary.has('Caveat')) {
++  if (!FontLibrary.has('Newsreader')) {
+     // eslint-disable-next-line react-hooks/rules-of-hooks
+     FontLibrary.use({
+-      ['Caveat']: [path.join(fontPath, 'caveat.ttf')],
++      ['Newsreader']: [path.join(fontPath, 'newsreader-italic.woff')],
+     });
+   }
+ 
+diff --git a/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts b/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts
+index db71e2f..20760ba 100644
+--- a/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts
++++ b/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts
+@@ -28,8 +28,8 @@ import {
+ import { getPageSize } from './get-page-size';
+ 
+ export const insertFieldInPDFV1 = async (pdf: PDFDocument, field: FieldWithSignature) => {
+-  const [fontCaveat, fontNoto] = await Promise.all([
+-    fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/caveat.ttf`).then(async (res) => res.arrayBuffer()),
++  const [fontSignature, fontNoto] = await Promise.all([
++    fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/newsreader-italic.woff`).then(async (res) => res.arrayBuffer()),
+     fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/noto-sans.ttf`).then(async (res) => res.arrayBuffer()),
+   ]);
+ 
+@@ -115,12 +115,12 @@ export const insertFieldInPDFV1 = async (pdf: PDFDocument, field: FieldWithSigna
+   }
+ 
+   const font = await pdf.embedFont(
+-    isSignatureField ? fontCaveat : fontNoto,
++    isSignatureField ? fontSignature : fontNoto,
+     isSignatureField ? { features: { calt: false } } : undefined,
+   );
+ 
+   if (field.type === FieldType.SIGNATURE || field.type === FieldType.FREE_SIGNATURE) {
+-    await pdf.embedFont(fontCaveat);
++    await pdf.embedFont(fontSignature);
+   }
+ 
+   await match(field)
+diff --git a/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts b/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts
+index fdd5515..e3958a2 100644
+--- a/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts
++++ b/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts
+@@ -28,8 +28,8 @@ import {
+ import { getPageSize } from './get-page-size';
+ 
+ export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWithSignature) => {
+-  const [fontCaveat, fontNoto] = await Promise.all([
+-    fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/caveat.ttf`).then(async (res) => res.arrayBuffer()),
++  const [fontSignature, fontNoto] = await Promise.all([
++    fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/newsreader-italic.woff`).then(async (res) => res.arrayBuffer()),
+     fetch(`${NEXT_PRIVATE_INTERNAL_WEBAPP_URL()}/fonts/noto-sans.ttf`).then(async (res) => res.arrayBuffer()),
+   ]);
+ 
+@@ -108,12 +108,12 @@ export const legacy_insertFieldInPDF = async (pdf: PDFDocument, field: FieldWith
+   }
+ 
+   const font = await pdf.embedFont(
+-    isSignatureField ? fontCaveat : fontNoto,
++    isSignatureField ? fontSignature : fontNoto,
+     isSignatureField ? { features: { calt: false } } : undefined,
+   );
+ 
+   if (field.type === FieldType.SIGNATURE || field.type === FieldType.FREE_SIGNATURE) {
+-    await pdf.embedFont(fontCaveat);
++    await pdf.embedFont(fontSignature);
+   }
+ 
+   await match(field)
+diff --git a/packages/lib/server-only/team/create-team-email-verification.ts b/packages/lib/server-only/team/create-team-email-verification.ts
+index eaf8872..1fc6273 100644
+--- a/packages/lib/server-only/team/create-team-email-verification.ts
++++ b/packages/lib/server-only/team/create-team-email-verification.ts
+@@ -138,7 +138,7 @@ export const sendTeamEmailVerificationEmail = async (email: string, token: strin
+   await emailTransport.sendMail({
+     to: email,
+     from: senderEmail,
+-    subject: i18n._(msg`A request to use your email has been initiated by ${team.name} on TDPdf Signing`),
++    subject: i18n._(msg`A request to use your email has been initiated by ${team.name} on TDPdf Sign`),
+     html,
+     text,
+   });
+diff --git a/packages/lib/server-only/team/delete-team.ts b/packages/lib/server-only/team/delete-team.ts
+index 98cc711..4944a4d 100644
+--- a/packages/lib/server-only/team/delete-team.ts
++++ b/packages/lib/server-only/team/delete-team.ts
+@@ -138,7 +138,7 @@ export const sendTeamDeleteEmail = async ({ email, team, organisationId }: SendT
+   await emailTransport.sendMail({
+     to: email,
+     from: senderEmail,
+-    subject: i18n._(msg`Team "${team.name}" has been deleted on TDPdf Signing`),
++    subject: i18n._(msg`Team "${team.name}" has been deleted on TDPdf Sign`),
+     html,
+     text,
+   });
+diff --git a/packages/tailwind-config/index.cjs b/packages/tailwind-config/index.cjs
+index 28e1d5d..22bd664 100644
+--- a/packages/tailwind-config/index.cjs
++++ b/packages/tailwind-config/index.cjs
+@@ -43,11 +43,11 @@ module.exports = {
+           foreground: 'hsl(var(--destructive-foreground))',
+         },
+         muted: {
+-          DEFAULT: 'hsl(var(--muted))',
++          DEFAULT: 'hsl(var(--ui-muted))',
+           foreground: 'hsl(var(--muted-foreground))',
+         },
+         accent: {
+-          DEFAULT: 'hsl(var(--accent))',
++          DEFAULT: 'hsl(var(--ui-accent))',
+           foreground: 'hsl(var(--accent-foreground))',
+         },
+         popover: {
+@@ -68,18 +68,18 @@ module.exports = {
+           foreground: 'hsl(var(--widget-foreground))',
+         },
+         documenso: {
+-          DEFAULT: '#8CAE3D',
+-          50: '#F9FAF4',
+-          100: '#F0F5E6',
+-          200: '#DFEAC8',
+-          300: '#C9DB9F',
+-          400: '#ACC86A',
+-          500: '#8CAE3D',
+-          600: '#75932F',
+-          700: '#5E7920',
+-          800: '#465A16',
+-          900: '#2F3C10',
+-          950: '#1C2509',
++          DEFAULT: '#2c7d56',
++          50: '#f2f8f5',
++          100: '#e3f2eb',
++          200: '#c7e6d7',
++          300: '#9bd4b9',
++          400: '#5cbc8e',
++          500: '#2c7d56',
++          600: '#256a49',
++          700: '#1f573c',
++          800: '#18442f',
++          900: '#102d1f',
++          950: '#091a12',
+         },
+         dawn: {
+           DEFAULT: '#aaa89f',
+diff --git a/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts b/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts
+index aa00400..6fedee2 100644
+--- a/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts
++++ b/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts
+@@ -40,7 +40,7 @@ export const sendTestEmailTransportRoute = adminProcedure
+       await resolved.transporter.sendMail({
+         to: input.to,
+         from: { name: transport.fromName, address: transport.fromAddress },
+-        subject: 'TDPdf Signing email transport test',
++        subject: 'TDPdf Sign email transport test',
+         text: `This is a test email sent through the "${transport.name}" email transport.`,
+       });
+     } catch (err) {
+diff --git a/packages/ui/primitives/card.tsx b/packages/ui/primitives/card.tsx
+index 2789702..1436789 100644
+--- a/packages/ui/primitives/card.tsx
++++ b/packages/ui/primitives/card.tsx
+@@ -30,10 +30,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
+           'group relative rounded-lg border-2 bg-background text-foreground',
+           {
+             'backdrop-blur-[2px]': backdropBlur,
+-            'gradient-border-mask before:pointer-events-none before:absolute before:-inset-[2px] before:rounded-lg before:p-[2px] before:[background:linear-gradient(var(--card-gradient-degrees),theme(colors.primary.DEFAULT/50%)_5%,theme(colors.border/80%)_30%)]':
+-              gradient,
+-            'dark:gradient-border-mask before:pointer-events-none before:absolute before:-inset-[2px] before:rounded-lg before:p-[2px] before:[background:linear-gradient(var(--card-gradient-degrees),theme(colors.primary.DEFAULT/70%)_5%,theme(colors.border/80%)_30%)]':
+-              gradient,
++            'border-primary/40': gradient,
+             'shadow-[0_0_0_4px_theme(colors.gray.100/70%),0_0_0_1px_theme(colors.gray.100/70%),0_0_0_0.5px_var(colors.primary.DEFAULT/70%)]': true,
+             'dark:shadow-[0]': true,
+           },
+diff --git a/packages/ui/styles/theme.css b/packages/ui/styles/theme.css
+index 04bccf8..9b690a7 100644
+--- a/packages/ui/styles/theme.css
++++ b/packages/ui/styles/theme.css
+@@ -2,50 +2,114 @@
+ @tailwind components;
+ @tailwind utilities;
+ 
++@layer base {
++  :root {
++    --ink: #1f2430;
++    --muted: #5a6070;
++    --paper: #fbf8f2;
++    --surface: #ffffff;
++    --rule: #e3ddd1;
++    --ok: #2e6b34;
++    --warn: #8a5a00;
++    --danger: #b3261e;
++    --brand: #2c7d56;
++    --on-brand: #ffffff;
++    --accent: #2c7d56;
++    --focus: #2c7d56;
++  }
++
++  @media (prefers-color-scheme: dark) {
++    :root {
++      --ink: #ece8df;
++      --muted: #a9adb8;
++      --paper: #1a1a1a;
++      --surface: #232323;
++      --rule: #363636;
++      --ok: #8fd19e;
++      --warn: #f2c063;
++      --danger: #f2b8b5;
++      --brand: #75b683;
++      --on-brand: #1a1a1a;
++      --accent: #75b683;
++      --focus: #75b683;
++    }
++  }
++
++  :root.light {
++    --ink: #1f2430;
++    --muted: #5a6070;
++    --paper: #fbf8f2;
++    --surface: #ffffff;
++    --rule: #e3ddd1;
++    --ok: #2e6b34;
++    --warn: #8a5a00;
++    --danger: #b3261e;
++    --brand: #2c7d56;
++    --on-brand: #ffffff;
++    --accent: #2c7d56;
++    --focus: #2c7d56;
++  }
++
++  :root.dark {
++    --ink: #ece8df;
++    --muted: #a9adb8;
++    --paper: #1a1a1a;
++    --surface: #232323;
++    --rule: #363636;
++    --ok: #8fd19e;
++    --warn: #f2c063;
++    --danger: #f2b8b5;
++    --brand: #75b683;
++    --on-brand: #1a1a1a;
++    --accent: #75b683;
++    --focus: #75b683;
++  }
++}
++
+ @layer base {
+   :root,
+   .dark-mode-disabled {
+-    --background: 0 0% 100%;
+-    --foreground: 222.2 47.4% 11.2%;
++    --background: 40.0 52.9% 96.7%;
++    --foreground: 222.4 21.5% 15.5%;
+ 
+-    --muted: 210 40% 96.1%;
+-    --muted-foreground: 215.4 16.3% 46.9%;
++    --ui-muted: 37.5 21.1% 92.5%;
++    --muted-foreground: 223.6 10.9% 39.6%;
+ 
+-    --popover: 0 0% 100%;
+-    --popover-foreground: 222.2 47.4% 11.2%;
++    --popover: 0.0 0.0% 100.0%;
++    --popover-foreground: 222.4 21.5% 15.5%;
+ 
+-    --card: 0 0% 100%;
+-    --card-border: 214.3 31.8% 91.4%;
++    --card: 0.0 0.0% 100.0%;
++    --card-border: 40.0 24.3% 85.5%;
+     --card-border-tint: 112 205 159;
+-    --card-foreground: 222.2 47.4% 11.2%;
++    --card-foreground: 222.4 21.5% 15.5%;
+ 
+-    --field-card: 78 45% 88%;
+-    --field-card-border: 78 48% 46%;
++    --field-card: 151.1 30% 88%;
++    --field-card-border: 151.1 47.9% 33.1%;
+     --field-card-foreground: 222.2 47.4% 11.2%;
+ 
+     --widget: 0 0% 97%;
+     --widget-foreground: 0 0% 95%;
+ 
+-    --border: 214.3 31.8% 91.4%;
+-    --input: 214.3 31.8% 91.4%;
++    --border: 40.0 24.3% 85.5%;
++    --input: 40.0 24.3% 85.5%;
+ 
+-    --primary: 78 48% 46%;
+-    --primary-foreground: 78 60% 7%;
++    --primary: 151.1 47.9% 33.1%;
++    --primary-foreground: 0.0 0.0% 100.0%;
+ 
+-    --secondary: 210 40% 96.1%;
+-    --secondary-foreground: 222.2 47.4% 11.2%;
++    --secondary: 37.5 21.1% 92.5%;
++    --secondary-foreground: 222.4 21.5% 15.5%;
+ 
+-    --accent: 210 40% 96.1%;
+-    --accent-foreground: 222.2 47.4% 11.2%;
++    --ui-accent: 109.1 18.6% 88.4%;
++    --accent-foreground: 222.4 21.5% 15.5%;
+ 
+-    --destructive: 0 100% 50%;
+-    --destructive-foreground: 210 40% 98%;
++    --destructive: 3.2 71.3% 41.0%;
++    --destructive-foreground: 0.0 0.0% 100.0%;
+ 
+-    --ring: 78 48% 46%;
++    --ring: 151.1 47.9% 33.1%;
+ 
+     --radius: 0.5rem;
+ 
+-    --warning: 54 96% 45%;
++    --warning: 39.1 100.0% 27.1%;
+ 
+     --gold: 47.9 95.8% 53.1%;
+ 
+@@ -83,17 +147,17 @@
+     --new-white-900: 0, 0%, 100%;
+ 
+     /* Primary - Green */
+-    --new-primary-50: 78, 40%, 97%;
+-    --new-primary-100: 78, 42%, 93%;
+-    --new-primary-200: 78, 44%, 85%;
+-    --new-primary-300: 78, 45%, 74%;
+-    --new-primary-400: 78, 46%, 60%;
+-    --new-primary-500: 78, 48%, 46%;
+-    --new-primary-600: 78, 52%, 38%;
+-    --new-primary-700: 78, 58%, 30%;
+-    --new-primary-800: 78, 60%, 22%;
+-    --new-primary-900: 78, 58%, 15%;
+-    --new-primary-950: 78, 60%, 9%;
++    --new-primary-50: 151.1, 23%, 97%;
++    --new-primary-100: 151.1, 24%, 93%;
++    --new-primary-200: 151.1, 26%, 85%;
++    --new-primary-300: 151.1, 26%, 74%;
++    --new-primary-400: 151.1, 27%, 60%;
++    --new-primary-500: 151.1, 28%, 46%;
++    --new-primary-600: 151.1, 30%, 38%;
++    --new-primary-700: 151.1, 34%, 30%;
++    --new-primary-800: 151.1, 35%, 22%;
++    --new-primary-900: 151.1, 34%, 15%;
++    --new-primary-950: 151.1, 35%, 9%;
+ 
+     /* Secondary - Info */
+     --new-info-50: 210, 54%, 95%;
+@@ -142,45 +206,45 @@
+   }
+ 
+   .dark:not(.dark-mode-disabled) {
+-    --background: 0 0% 14.9%;
+-    --foreground: 0 0% 97%;
++    --background: 0.0 0.0% 10.2%;
++    --foreground: 41.5 25.5% 90.0%;
+ 
+-    --muted: 0 0% 23.4%;
+-    --muted-foreground: 0 0% 85%;
++    --ui-muted: 0.0 0.0% 14.1%;
++    --muted-foreground: 224.0 9.6% 69.2%;
+ 
+-    --popover: 0 0% 14.9%;
+-    --popover-foreground: 0 0% 90%;
++    --popover: 0.0 0.0% 13.7%;
++    --popover-foreground: 41.5 25.5% 90.0%;
+ 
+-    --card: 0 0% 14.9%;
+-    --card-border: 0 0% 27.9%;
++    --card: 0.0 0.0% 13.7%;
++    --card-border: 0.0 0.0% 21.2%;
+     --card-border-tint: 112 205 159;
+-    --card-foreground: 0 0% 95%;
++    --card-foreground: 41.5 25.5% 90.0%;
+ 
+     --widget: 0 0% 14.9%;
+     --widget-foreground: 0 0% 18%;
+ 
+-    --border: 0 0% 27.9%;
+-    --input: 0 0% 27.9%;
++    --border: 0.0 0.0% 21.2%;
++    --input: 0.0 0.0% 21.2%;
+ 
+     --field-border: 214.3 31.8% 91.4%;
+ 
+-    --primary: 78 48% 46%;
+-    --primary-foreground: 78 60% 7%;
++    --primary: 132.9 30.8% 58.6%;
++    --primary-foreground: 0.0 0.0% 10.2%;
+ 
+-    --secondary: 0 0% 23.4%;
+-    --secondary-foreground: 78 48% 46%;
++    --secondary: 0.0 0.0% 14.1%;
++    --secondary-foreground: 41.5 25.5% 90.0%;
+ 
+-    --accent: 0 0% 27.9%;
+-    --accent-foreground: 78 48% 46%;
++    --ui-accent: 133.3 10.3% 17.1%;
++    --accent-foreground: 41.5 25.5% 90.0%;
+ 
+-    --destructive: 0 87% 62%;
+-    --destructive-foreground: 0 0% 98%;
++    --destructive: 3.0 70.1% 82.9%;
++    --destructive-foreground: 0.0 0.0% 10.2%;
+ 
+-    --ring: 78 48% 46%;
++    --ring: 132.9 30.8% 58.6%;
+ 
+     --radius: 0.5rem;
+ 
+-    --warning: 54 96% 45%;
++    --warning: 39.0 84.6% 66.9%;
+ 
+     --gold: 47.9 95.8% 53.1%;
+ 
+@@ -216,17 +280,6 @@
+   }
+ }
+ 
+-.gradient-border-mask::before {
+-  mask:
+-    linear-gradient(#fff 0 0) content-box,
+-    linear-gradient(#fff 0 0);
+-  -webkit-mask:
+-    linear-gradient(#fff 0 0) content-box,
+-    linear-gradient(#fff 0 0);
+-  mask-composite: exclude;
+-  -webkit-mask-composite: xor;
+-}
+-
+ .custom-scrollbar::-webkit-scrollbar {
+   width: 6px;
+   background: transparent;

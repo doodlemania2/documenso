@@ -184,6 +184,20 @@ per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
 
+### 0010 — fleet brand retheme
+
+- `packages/ui/styles/theme.css`, `packages/tailwind-config/index.cjs`: the twelve tokens and the recoloured shadcn variables and
+  `documenso` palette (now the brand green); `apps/remix/app/app.css`: system font stack, Newsreader Italic `@font-face`.
+- Gradients removed from `card.tsx`, both logos, the layout masks and the three upsell sheens.
+- Typed signatures: `fonts/newsreader-italic.woff2` (UI) and `.woff` (PDF sealing, OG image, skia) replace Caveat in
+  `pdf.ts`, `helpers.ts`, both `insert-field-in-pdf*.ts` and the share OG route. Non-ASCII typed signatures still fall back to
+  the Noto path in the PDF and to the system CJK font on screen.
+- `TDPdf Signing` is now `TDPdf Sign` in source and the .po files; `site-footer.tsx` carries the brand footer and credit line.
+- `docker/brand-rewrite.mjs` + test, run by the Dockerfile after `turbo run build`.
+- Local proof on m4: the patch set applied to upstream, `npm ci`, `turbo run build --filter=@documenso/remix...`, the rewrite, the
+  server started against a scratch Postgres, `/signin`, `/signup` and `/forgot-password` fetched, then
+  `node scripts/check-brand.mjs --app <build/client + those pages>`: 3 pages, 2 CSS, 0 findings (exit 0).
+
 ### 0009 — OpenTelemetry sidecar
 
 - `docker/otel/{package.json,package-lock.json,register.mjs}`: `@opentelemetry/sdk-node` with OTLP HTTP/protobuf

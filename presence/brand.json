@@ -4,19 +4,40 @@
   "notNames": [
     "TDPdf Signing",
     "Tdpdf Sign",
-    "TDPDF Sign",
-    "Documenso"
+    "TDPDF Sign"
   ],
   "domain": "sign.tdpdf.com",
   "fonts": {
-    "display": "system-ui",
+    "display": "Newsreader",
     "body": "system-ui"
   },
+  "light": {
+    "ink": "#1f2430",
+    "muted": "#5a6070",
+    "paper": "#fbf8f2",
+    "surface": "#ffffff",
+    "rule": "#e3ddd1",
+    "ok": "#2e6b34",
+    "warn": "#8a5a00",
+    "danger": "#b3261e",
+    "brand": "#2c7d56",
+    "onBrand": "#ffffff",
+    "accent": "#2c7d56",
+    "focus": "#2c7d56"
+  },
   "dark": {
+    "ink": "#ece8df",
+    "muted": "#a9adb8",
+    "paper": "#1a1a1a",
+    "surface": "#232323",
+    "rule": "#363636",
+    "ok": "#8fd19e",
+    "warn": "#f2c063",
+    "danger": "#f2b8b5",
     "brand": "#75b683",
     "onBrand": "#1a1a1a",
     "accent": "#75b683",
-    "paper": "#1a1a1a"
+    "focus": "#75b683"
   },
   "exceptions": {
     "darkOnly": null,

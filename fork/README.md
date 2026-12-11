@@ -189,7 +189,7 @@ The widget's own scripts are then trusted via `strict-dynamic`. Third-party styl
 - `packages/ui/styles/theme.css`, `packages/tailwind-config/index.cjs`: the twelve tokens and the recoloured shadcn variables and
   `documenso` palette (now the brand green); `apps/remix/app/app.css`: system font stack, Newsreader Italic `@font-face`.
 - Gradients removed from `card.tsx`, both logos, the layout masks and the three upsell sheens.
-- Typed signatures: `fonts/newsreader-italic.woff2` (UI) and `.woff` (PDF sealing, OG image, skia) replace Caveat in
+- Typed signatures: `fonts/newsreader-italic.woff2` (UI) and `.ttf` (PDF sealing, OG image, skia; a WOFF embeds as an invalid PDF font) replace Caveat in
   `pdf.ts`, `helpers.ts`, both `insert-field-in-pdf*.ts` and the share OG route. Non-ASCII typed signatures still fall back to
   the Noto path in the PDF and to the system CJK font on screen.
 - `TDPdf Signing` is now `TDPdf Sign` in source and the .po files; `site-footer.tsx` carries the brand footer and credit line.

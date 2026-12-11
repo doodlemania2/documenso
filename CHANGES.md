@@ -81,11 +81,11 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
   and `:root.dark`, with Documenso's shadcn variables recomputed from them (`--muted`/`--accent` renamed `--ui-muted`/`--ui-accent`
   because the token names collide). Light `--brand` `#2c7d56`, dark `#75b683`, paper `#fbf8f2`/`#1a1a1a`. Gradients removed (card
   border, logo tile, mask sheens). Fonts: the system UI stack; Caveat (banned) is replaced by Newsreader Italic (OFL, woff2 for the UI,
-  woff for the PDF, OG-image and skia code) for typed signatures, and Inter/Noto are no longer loaded by the interface.
+  ttf for the PDF, OG-image and skia code; pdf-lib embeds a WOFF as an invalid font, so the server paths need the ttf) for typed signatures, and Inter/Noto are no longer loaded by the interface.
   The name is `TDPdf Sign` everywhere; the footer reads `TDPdf Sign is a project of The Doodle Project.`, the © line, Privacy /
   Changelog / Contact / Source links and `Based on Documenso.`. `docker/brand-rewrite.mjs` (Dockerfile, after the build) renames the
   remaining upstream strings and compiled translations to `TDPdf Sign` (keeping the credit line), puts colours behind tokens, and
-  deletes the Caveat files from the output. `scripts/check-brand.mjs` is re-vendored at fleet-presence 62d6a9147b14.
+  deletes the Caveat files from the output, and leaves header names such as `X-Documenso-Secret` alone (a space in a header name breaks webhooks and mail). `scripts/check-brand.mjs` is re-vendored at fleet-presence 62d6a9147b14.
   `presence/brand.json`: light and dark palettes, fonts, no dark-only exception.
 - **OpenTelemetry for the signing server** (`fork/patches/0009-otel-sidecar.patch`, TDP-938). A sidecar in
   `docker/otel/` (its own `package.json` and lockfile, so upstream's lockfile is untouched) is loaded with

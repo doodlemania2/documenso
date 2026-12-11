@@ -184,6 +184,40 @@ per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
 
+### 0010 — fleet brand retheme
+
+- `packages/ui/styles/theme.css`, `packages/tailwind-config/index.cjs`: the twelve tokens and the recoloured shadcn variables and
+  `documenso` palette (now the brand green); `apps/remix/app/app.css`: system font stack, Newsreader Italic `@font-face`.
+- Gradients removed from `card.tsx`, both logos, the layout masks and the three upsell sheens.
+- Typed signatures: `fonts/newsreader-italic.woff2` (UI) and `.ttf` (PDF sealing, OG image, skia; a WOFF embeds as an invalid PDF font) replace Caveat in
+  `pdf.ts`, `helpers.ts`, both `insert-field-in-pdf*.ts` and the share OG route. Non-ASCII typed signatures still fall back to
+  the Noto path in the PDF and to the system CJK font on screen.
+- `TDPdf Signing` is now `TDPdf Sign` in source and the .po files; `site-footer.tsx` carries the brand footer and credit line.
+- `docker/brand-rewrite.mjs` + test, run by the Dockerfile after `turbo run build`.
+- Local proof on m4: the patch set applied to upstream, `npm ci`, `turbo run build --filter=@documenso/remix...`, the rewrite, the
+  server started against a scratch Postgres, `/signin`, `/signup` and `/forgot-password` fetched, then
+  `node scripts/check-brand.mjs --app <build/client + those pages>`: 3 pages, 2 CSS, 0 findings (exit 0).
+
+### 0009 — OpenTelemetry sidecar
+
+- `docker/otel/{package.json,package-lock.json,register.mjs}`: `@opentelemetry/sdk-node` with OTLP HTTP/protobuf
+  exporters for traces, metrics and logs, an ESM hook for `node:http`, and a console-to-logs bridge. Pinned versions;
+  `npm ci --omit=dev` in the runner stage installs it under `/app/otel`.
+- `docker/Dockerfile`: copies and installs the sidecar. `docker/start.sh`: runs `node --import /app/otel/register.mjs`
+  only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- Configured entirely by the standard `OTEL_*` variables; the bearer header lives in the host `.env`, not in git.
+- Tested on m4 with a local OTLP receiver: one request produced `/v1/traces`, `/v1/metrics` and `/v1/logs` posts with the
+  bearer header, and the app starts unchanged without the endpoint. A failed import or SDK start is caught and logged, never fatal. The image build runs in CI.
+
+### 0008 — TDPdf favicon set
+
+- `apps/remix/public/`: the TDPdf mark as `favicon.svg`, `favicon.ico`, 16/32 px PNGs, opaque `apple-touch-icon.png`
+  (180), `android-chrome-192x192.png`, `android-chrome-512x512.png` and `icon-maskable-512.png`;
+  `site.webmanifest` lists the maskable icon and uses the TDPdf navy as theme colour.
+- `apps/remix/app/root.tsx`: an SVG `<link rel="icon">` ahead of the PNG ones.
+- Binary patch: regenerate with `git diff --binary`. The mark is the TDPdf outlined mark from tdpdf-site `brand/` (`tdpdf-mark-16.svg` for
+  `favicon.svg`; PNG and ICO tiles are the mark in gold on the TDPdf navy tile).
+
 ### 0007 — the connect page names the app that asks
 
 `getConnectClient(redirectUri)` in `tdpdf-connect.ts` maps an allowed web callback to its app name

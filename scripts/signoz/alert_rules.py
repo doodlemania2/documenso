@@ -25,6 +25,13 @@ TS = "fromUnixTimestamp64Nano({{.start_timestamp_nano}}) AS ts"
 
 SERVICE = "doodlessd-backup"
 
+#: The signing server itself (fork patch 0009: OpenTelemetry, service.name = documenso).
+APP_SERVICE = "documenso"
+#: signoz_index_v3.timestamp is a DateTime64, not nanoseconds: the window bounds MUST go through
+#: fromUnixTimestamp64Nano() or the filter matches nothing and the rule is dead (verified live).
+#: Below this many server requests in the window an error ratio is noise, not a signal.
+APP_MIN_REQUESTS = 20
+
 #: The heartbeat gauge. Confirmed 2026-10-16 (first real run after the relay key was
 #: issued) to arrive under the dotted OTLP name. The underscore spelling is kept as a
 #: harmless hedge against a pipeline that rewrites dots.
@@ -193,6 +200,55 @@ FROM (
   UNION ALL
   SELECT '' AS cert, 0 AS days_left
 )
+GROUP BY ts""",
+    },
+    {
+        "name": "TDPdf App - Server error rate above 5%",
+        "severity": "critical",
+        "alert_type": "TRACES_BASED_ALERT",
+        "target": 5,
+        "eval_window": "10m0s",
+        "frequency": "5m0s",
+        "intent": "more than 5% of sign.tdpdf.com server requests failed in 10 minutes",
+        "description": (
+            "Ratio of server spans (kind 2) that errored or answered 5xx, in percent, when there "
+            f"were at least {APP_MIN_REQUESTS} requests in the window (below that it reports 0 so a "
+            "quiet night cannot page). Health checks are not traced. Runbook, on doodlessd: "
+            "`docker logs --tail 100 documenso-documenso-1` (the same lines are in SigNoz logs under "
+            "service.name = documenso), then `curl -fsS https://sign.tdpdf.com/api/health`. If a "
+            "deploy just ran, `deploy/doodlessd/deploy.sh` has already tried to roll back; check "
+            "that it did."
+        ),
+        "query": f"""SELECT {TS},
+       toInt64(if(count() >= {APP_MIN_REQUESTS},
+                  ceil(100 * countIf(has_error OR toInt32OrZero(response_status_code) >= 500) / count()), 0)) AS value
+FROM signoz_traces.distributed_signoz_index_v3
+WHERE timestamp >= fromUnixTimestamp64Nano({{{{.start_timestamp_nano}}}}) AND timestamp <= fromUnixTimestamp64Nano({{{{.end_timestamp_nano}}}})
+  AND resource_string_service$$name = '{APP_SERVICE}'
+  AND kind = 2
+GROUP BY ts""",
+    },
+    {
+        "name": "TDPdf App - Slow requests (p95 above 5 s)",
+        "severity": "warning",
+        "alert_type": "TRACES_BASED_ALERT",
+        "target": 5,
+        "eval_window": "15m0s",
+        "frequency": "5m0s",
+        "intent": "the 95th percentile server response time on sign.tdpdf.com is above 5 seconds",
+        "description": (
+            "p95 duration of server spans (kind 2) in seconds, reported only with at least "
+            f"{APP_MIN_REQUESTS} requests in the window. Signing and PDF sealing are the slow "
+            "paths, so look there first. Runbook, on doodlessd: `docker stats --no-stream`, "
+            "`docker logs --tail 100 documenso-documenso-1`, and the Azure Key Vault signing "
+            "calls in fork/README.md (a slow Key Vault makes every seal slow)."
+        ),
+        "query": f"""SELECT {TS},
+       toInt64(if(count() >= {APP_MIN_REQUESTS}, ceil(quantile(0.95)(duration_nano) / 1e9), 0)) AS value
+FROM signoz_traces.distributed_signoz_index_v3
+WHERE timestamp >= fromUnixTimestamp64Nano({{{{.start_timestamp_nano}}}}) AND timestamp <= fromUnixTimestamp64Nano({{{{.end_timestamp_nano}}}})
+  AND resource_string_service$$name = '{APP_SERVICE}'
+  AND kind = 2
 GROUP BY ts""",
     },
 ]

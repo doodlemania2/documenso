@@ -110,6 +110,10 @@ services:
       # overlay docker-compose.azure-kv.yml, which switches the transport. This
       # base file deliberately stays on `local`: it is the rollback target, and it
       # must describe a stack that runs without the overlay. See fork/README.md.
+      # Telemetry (fork patch 0009): traces, metrics and logs to SigNoz through the oltp-relay.
+      # The bearer header is OTEL_EXPORTER_OTLP_HEADERS in the host .env, never in git.
+      OTEL_EXPORTER_OTLP_ENDPOINT: https://otlp.thedoodleproject.net
+      OTEL_SERVICE_NAME: documenso
       NEXT_PRIVATE_SIGNING_TRANSPORT: local
       NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: /opt/documenso/cert.p12
       # Documents are stored as bytes in Postgres (the upstream default). That

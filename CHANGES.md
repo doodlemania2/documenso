@@ -76,6 +76,30 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 
 ## 2026-11-27 — against v2.22.0
 
+- **Fleet brand retheme** (`fork/patches/0010-brand-retheme.patch`, TDP-952; Derek: full retheme, light and dark kept).
+  The twelve brand tokens (`--ink` … `--focus`, STANDARD 8.4) in `:root`, `@media (prefers-color-scheme: dark)`, `:root.light`
+  and `:root.dark`, with Documenso's shadcn variables recomputed from them (`--muted`/`--accent` renamed `--ui-muted`/`--ui-accent`
+  because the token names collide). Light `--brand` `#2c7d56`, dark `#75b683`, paper `#fbf8f2`/`#1a1a1a`. Gradients removed (card
+  border, logo tile, mask sheens). Fonts: the system UI stack; Caveat (banned) is replaced by Newsreader Italic (OFL, woff2 for the UI,
+  ttf for the PDF, OG-image and skia code; pdf-lib embeds a WOFF as an invalid font, so the server paths need the ttf) for typed signatures, and Inter/Noto are no longer loaded by the interface.
+  The name is `TDPdf Sign` everywhere; the footer reads `TDPdf Sign is a project of The Doodle Project.`, the © line, Privacy /
+  Changelog / Contact / Source links and `Based on Documenso.`. `docker/brand-rewrite.mjs` (Dockerfile, after the build) renames the
+  remaining upstream strings and compiled translations to `TDPdf Sign` (keeping the credit line), puts colours behind tokens, and
+  deletes the Caveat files from the output, and leaves header names such as `X-Documenso-Secret` alone (a space in a header name breaks webhooks and mail). `scripts/check-brand.mjs` is re-vendored at fleet-presence 62d6a9147b14.
+  `presence/brand.json`: light and dark palettes, fonts, no dark-only exception.
+- **OpenTelemetry for the signing server** (`fork/patches/0009-otel-sidecar.patch`, TDP-938). A sidecar in
+  `docker/otel/` (its own `package.json` and lockfile, so upstream's lockfile is untouched) is loaded with
+  `node --import` by `docker/start.sh` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; with it unset the server starts as before.
+  Traces (HTTP server spans, `/api/health` skipped), metrics and logs (console output) go over OTLP HTTP/protobuf with
+  `service.name=documenso`, `deployment.environment=production`. `deploy/docker-compose.yml` sets the endpoint
+  (`https://otlp.thedoodleproject.net`); the bearer header is `OTEL_EXPORTER_OTLP_HEADERS` in the host `.env`.
+  SigNoz rules for the app (`TDPdf App - Server error rate above 5%`, `Slow requests (p95 above 5 s)`) are in `scripts/signoz/`.
+- **TDPdf favicon set** (`fork/patches/0008-tdpdf-favicon-set.patch`). Replaces Documenso's icons with the TDPdf
+  mark (the interlocked d and p, outlined paths): `favicon.svg`, `favicon.ico`, 16/32 px PNGs, an opaque
+  180 px `apple-touch-icon.png`, 192/512 manifest icons and a maskable 512, plus an SVG `<link rel="icon">` and the
+  manifest theme colour and the manifest name `TDPdf Sign` (fleet brand rule 8.1). Image tag `v2.22.0-tdp.4`.
+  `scripts/check-brand.mjs` (fleet-presence kit, pinned in `scripts/check-brand.sha`) and `presence/brand.json` are added;
+  the check is not wired into CI because the app does not pass it yet (dark-only palette, footer, fonts and page titles are not done).
 - **The connect page names the app that asks** (`fork/patches/0007-tdpdf-connect-names-the-app.patch`).
   For the Foliolum web callback, `/connect/tdpdf` says "Foliolum (app.foliolum.app) is asking…" and the API token it
   creates is named "Foliolum (date)"; the loopback desktop flow is unchanged ("TDPdf on your computer", "TDPdf (date)").

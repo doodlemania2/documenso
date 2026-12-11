@@ -19,7 +19,6 @@ on:
       - 'deploy/docker-compose.yml'
       - 'deploy/docker-compose.azure-kv.yml'
       - '.forgejo/workflows/presence.yml'
-      - '.forgejo/workflows/presence-dispatch.yml'
 
 permissions:
   contents: read
@@ -30,14 +29,47 @@ concurrency:
 
 jobs:
   presence:
-    # Local copy of fleet-presence-dispatch@34fcda7: Forgejo 15 cannot expand the cross-repo `uses:` (owner is an org).
-    uses: ./.forgejo/workflows/presence-dispatch.yml
-    with:
-      property: documenso
-      targets: '["doodlemania2/tdpdf-site"]'
-      runner: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
-    secrets:
-      site_dispatch_token: ${{ secrets.SOCIALS_TOKEN }}
+    name: Tell tdpdf-site to rebuild
+    runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch the tdpdf-site workflows that listen for app-changed
+        env:
+          API: ${{ github.server_url }}/api/v1
+          TOKEN: ${{ secrets.SOCIALS_TOKEN }}
+          TARGET: doodlemania2/tdpdf-site
+        # Inlined from fleet-presence-dispatch 34fcda7 (Forgejo 15 cannot expand a cross-repo `uses:` whose owner is an org,
+        # and a workflow_call-only file in .forgejo/workflows fails on every push). Same behaviour for a Forgejo target:
+        # every workflow in the target that lists `app-changed` and has a workflow_dispatch trigger is started on the default branch.
+        run: |
+          set -u
+          if [ -z "${TOKEN}" ]; then
+            echo "::warning::SOCIALS_TOKEN is not set; ${TARGET} was not told. Its nightly run picks this up."
+            exit 0
+          fi
+          out="${RUNNER_TEMP}/dispatch.out"
+          auth() { curl -K <(printf 'header = "Authorization: token %s"\n' "${TOKEN}") "$@"; }
+          jsget() { node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const v=JSON.parse(s);const r=new Function("v","return "+process.argv[1])(v);process.stdout.write(Array.isArray(r)?r.join("\n"):String(r??""))}catch(e){}})' "$1"; }
+          code=$(auth -sS -o "${out}" -w '%{http_code}' --max-time 30 "${API}/repos/${TARGET}") || code=000
+          if [ "${code}" != "200" ]; then
+            echo "::warning::${TARGET} answered ${code}; its nightly run picks this change up."
+            exit 0
+          fi
+          branch=$(jsget 'v.default_branch' < "${out}")
+          dir=.forgejo/workflows
+          code=$(auth -sS -o "${out}" -w '%{http_code}' --max-time 30 "${API}/repos/${TARGET}/contents/${dir}?ref=${branch}") || code=000
+          started=0
+          for wf in $( [ "${code}" = "200" ] && jsget 'v.filter(f=>f.type==="file"&&/\.ya?ml$/.test(f.name)).map(f=>f.name)' < "${out}" ); do
+            auth -fsS --max-time 30 "${API}/repos/${TARGET}/raw/${dir}/${wf}?ref=${branch}" -o "${out}.wf" || continue
+            grep -q 'app-changed' "${out}.wf" && grep -Eq '^[[:space:]]*workflow_dispatch:' "${out}.wf" || continue
+            status=$(auth -sS -o "${out}" -w '%{http_code}' --max-time 30 -X POST -H "Content-Type: application/json" \
+              "${API}/repos/${TARGET}/actions/workflows/${wf}/dispatches" -d "$(printf '{"ref":"%s"}' "${branch}")") || status=000
+            case "${status}" in
+              2*) echo "${TARGET} ${wf} started on ${branch}."; started=$((started + 1)) ;;
+              *) echo "::warning::${TARGET} ${wf} answered ${status}; its nightly run picks this change up."; cat "${out}" || true ;;
+            esac
+          done
+          [ "${started}" != "0" ] || echo "::warning::no workflow in ${TARGET} lists app-changed with a workflow_dispatch trigger (or none started); its nightly run is the fallback."
 
   notify-failure:
     needs: [presence]

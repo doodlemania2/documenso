@@ -3,6 +3,9 @@
 # 30 minutes and runs on doodlemanage (see image-build.yml). The repo is private on Forgejo, so a
 # pull_request trigger is fine here. Branch protection on main requires these five check names.
 #
+# TDP-1066 trust guard: each job has a trusted if and a sandbox twin on tdp-sandbox (fork and AGit PRs run the twin,
+# which has no secrets, no docker and no LAN). notify-failure holds a secret, so it is trusted-only with no twin.
+#
 # The job names below are the check names that branch protection requires.
 # Rename a job and you must change the protection rule in the same step.
 name: ci
@@ -31,7 +34,11 @@ env:
   SHELLCHECK_SHA256_LINUX_X64: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
 
 jobs:
-  shellcheck:
+  shellcheck: &shellcheck
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
@@ -50,7 +57,20 @@ jobs:
             | xargs -0 -r "$RUNNER_TEMP/shellcheck" --external-sources --format=gcc
           echo "shellcheck: clean"
 
-  patches:
+  shellcheck-sandbox:
+    <<: *shellcheck
+    name: shellcheck (sandbox)
+    if: >-
+      ${{ github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  patches: &patches
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 15
     steps:
@@ -78,7 +98,20 @@ jobs:
             git -C "$src" apply "$patch"
           done
 
-  compose:
+  patches-sandbox:
+    <<: *patches
+    name: patches (sandbox)
+    if: >-
+      ${{ github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  compose: &compose
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
@@ -104,7 +137,20 @@ jobs:
           "$RUNNER_TEMP/docker-compose" -f deploy/docker-compose.yml -f deploy/docker-compose.azure-kv.yml -f "$f" config -q
           grep -qE '^[[:space:]]*image: .+@sha256:[0-9a-f]{64}$' "$f"
 
-  python:
+  compose-sandbox:
+    <<: *compose
+    name: compose (sandbox)
+    if: >-
+      ${{ github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  python: &python
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
@@ -114,7 +160,20 @@ jobs:
       - name: Check the presence feature list
         run: python3 -m unittest discover -s tests/presence -v
 
-  secrets:
+  python-sandbox:
+    <<: *python
+    name: python (sandbox)
+    if: >-
+      ${{ github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
+  secrets: &secrets
+    if: >-
+      ${{ !(github.event_name == 'pull_request'
+            && (github.event.pull_request.head.repo.full_name != github.repository
+                || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LINUX || 'tdp-linux' }}
     timeout-minutes: 10
     steps:
@@ -145,9 +204,22 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git . --no-banner --redact
           "$RUNNER_TEMP/gitleaks" dir . --no-banner --redact
 
+  secrets-sandbox:
+    <<: *secrets
+    name: secrets (sandbox)
+    if: >-
+      ${{ github.event_name == 'pull_request'
+          && (github.event.pull_request.head.repo.full_name != github.repository
+              || github.event.pull_request.flow != 0) }}
+    runs-on: tdp-sandbox
+
   notify-failure:
     needs: [shellcheck, patches, compose, python, secrets]
-    if: ${{ failure() }}
+    if: >-
+      ${{ failure()
+          && !(github.event_name == 'pull_request'
+               && (github.event.pull_request.head.repo.full_name != github.repository
+                   || github.event.pull_request.flow != 0)) }}
     runs-on: ${{ vars.RUNNER_LIGHT || 'tdp-k3s-documenso' }}
     timeout-minutes: 5
     steps:

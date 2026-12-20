@@ -1,8 +1,8 @@
 diff --git a/apps/remix/app/root.tsx b/apps/remix/app/root.tsx
-index b7f1caf..49f72ce 100644
+index 6b318a437..7321bd591 100644
 --- a/apps/remix/app/root.tsx
 +++ b/apps/remix/app/root.tsx
-@@ -126,6 +126,9 @@ export function LayoutContent({ children }: { children: React.ReactNode }) {
+@@ -133,6 +133,9 @@ export function LayoutContent({ children }: { children: React.ReactNode }) {
    const matches = useMatches();
    const isRecipientRoute = matches.some((m) => m.id?.startsWith('routes/_recipient+'));
  
@@ -12,7 +12,7 @@ index b7f1caf..49f72ce 100644
    return (
      // `suppressHydrationWarning` because `remix-themes` intentionally mutates
      // `data-theme`/`class` on <html> before hydration (PreventFlashOnWrongTheme),
-@@ -156,6 +159,24 @@ export function LayoutContent({ children }: { children: React.ReactNode }) {
+@@ -163,6 +166,24 @@ export function LayoutContent({ children }: { children: React.ReactNode }) {
  
          {/* Fix: https://stackoverflow.com/questions/21147149/flash-of-unstyled-content-fouc-in-firefox-only-is-ff-slow-renderer */}
          <script nonce={nonce(cspNonce)}>0</script>

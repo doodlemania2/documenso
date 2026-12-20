@@ -1,5 +1,5 @@
 diff --git a/apps/remix/app/app.css b/apps/remix/app/app.css
-index 359a109..d10896a 100644
+index 359a10904..d10896aa7 100644
 --- a/apps/remix/app/app.css
 +++ b/apps/remix/app/app.css
 @@ -1,71 +1,23 @@
@@ -87,7 +87,7 @@ index 359a109..d10896a 100644
    }
  }
 diff --git a/apps/remix/app/components/dialogs/account-delete-dialog.tsx b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
-index 74645ec..02736b0 100644
+index 74645ec38..02736b06d 100644
 --- a/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 @@ -103,7 +103,7 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
@@ -100,7 +100,7 @@ index 74645ec..02736b0 100644
                    </Trans>
                  </DialogDescription>
 diff --git a/apps/remix/app/components/dialogs/token-create-dialog.tsx b/apps/remix/app/components/dialogs/token-create-dialog.tsx
-index 16c19ff..11ed842 100644
+index 16c19ff2d..11ed84281 100644
 --- a/apps/remix/app/components/dialogs/token-create-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/token-create-dialog.tsx
 @@ -171,7 +171,7 @@ export const TokenCreateDialog = ({ trigger, ...props }: TokenCreateDialogProps)
@@ -113,7 +113,7 @@ index 16c19ff..11ed842 100644
              </DialogHeader>
  
 diff --git a/apps/remix/app/components/dialogs/webhook-create-dialog.tsx b/apps/remix/app/components/dialogs/webhook-create-dialog.tsx
-index 397649d..1f9b3da 100644
+index 397649d13..1f9b3da90 100644
 --- a/apps/remix/app/components/dialogs/webhook-create-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/webhook-create-dialog.tsx
 @@ -127,7 +127,7 @@ export const WebhookCreateDialog = ({ trigger, ...props }: WebhookCreateDialogPr
@@ -126,7 +126,7 @@ index 397649d..1f9b3da 100644
  
                        <FormMessage />
 diff --git a/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx b/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx
-index 9f15015..34586d0 100644
+index 9f1501579..34586d066 100644
 --- a/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/webhook-edit-dialog.tsx
 @@ -111,7 +111,7 @@ export const WebhookEditDialog = ({ trigger, webhook, ...props }: WebhookEditDia
@@ -139,7 +139,7 @@ index 9f15015..34586d0 100644
  
                        <FormMessage />
 diff --git a/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx b/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx
-index f122afe..715dd21 100644
+index f122afe39..715dd2170 100644
 --- a/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx
 +++ b/apps/remix/app/components/general/analytics/analytics-documents-over-time-card.tsx
 @@ -109,7 +109,7 @@ export const AnalyticsDocumentsOverTimeCard = ({ range, query, className }: Anal
@@ -152,7 +152,7 @@ index f122afe..715dd21 100644
                />
              </BarChart>
 diff --git a/apps/remix/app/components/general/branding-logo-icon.tsx b/apps/remix/app/components/general/branding-logo-icon.tsx
-index 1eb085a..e05582d 100644
+index 1eb085aa9..e05582dc9 100644
 --- a/apps/remix/app/components/general/branding-logo-icon.tsx
 +++ b/apps/remix/app/components/general/branding-logo-icon.tsx
 @@ -1,22 +1,13 @@
@@ -181,7 +181,7 @@ index 1eb085a..e05582d 100644
          fill="#e8d265"
          fillRule="evenodd"
 diff --git a/apps/remix/app/components/general/branding-logo.tsx b/apps/remix/app/components/general/branding-logo.tsx
-index 94896a5..df13fc0 100644
+index 94896a54e..df13fc0d4 100644
 --- a/apps/remix/app/components/general/branding-logo.tsx
 +++ b/apps/remix/app/components/general/branding-logo.tsx
 @@ -1,26 +1,17 @@
@@ -215,7 +215,7 @@ index 94896a5..df13fc0 100644
            fill="#e8d265"
            fillRule="evenodd"
 diff --git a/apps/remix/app/components/general/document/document-certificate-qr-view.tsx b/apps/remix/app/components/general/document/document-certificate-qr-view.tsx
-index 719e47d..ff41ecc 100644
+index 719e47de6..ff41eccf0 100644
 --- a/apps/remix/app/components/general/document/document-certificate-qr-view.tsx
 +++ b/apps/remix/app/components/general/document/document-certificate-qr-view.tsx
 @@ -76,7 +76,7 @@ export const DocumentCertificateQRView = ({
@@ -228,7 +228,7 @@ index 719e47d..ff41ecc 100644
                  </Trans>
                </DialogDescription>
 diff --git a/apps/remix/app/components/general/generic-error-layout.tsx b/apps/remix/app/components/general/generic-error-layout.tsx
-index 9d8a937..1f09951 100644
+index 9d8a93728..1f0995102 100644
 --- a/apps/remix/app/components/general/generic-error-layout.tsx
 +++ b/apps/remix/app/components/general/generic-error-layout.tsx
 @@ -69,10 +69,6 @@ export const GenericErrorLayout = ({
@@ -243,7 +243,7 @@ index 9d8a937..1f09951 100644
          </motion.div>
        </div>
 diff --git a/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx b/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx
-index b41c514..f0dc48a 100644
+index b41c514d1..f0dc48a90 100644
 --- a/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx
 +++ b/apps/remix/app/components/general/organisations/organisation-billing-banner.tsx
 @@ -128,7 +128,7 @@ export const OrganisationBillingBanner = () => {
@@ -256,7 +256,7 @@ index b41c514..f0dc48a 100644
                  </DialogDescription>
                </DialogHeader>
 diff --git a/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx b/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx
-index f74432c..13e4be5 100644
+index f74432cf7..13e4be595 100644
 --- a/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx
 +++ b/apps/remix/app/components/general/settings-upsell/branding-upsell.tsx
 @@ -185,7 +185,7 @@ export const BrandingUpsell = () => {
@@ -269,7 +269,7 @@ index f74432c..13e4be5 100644
            </div>
          </div>
 diff --git a/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx b/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx
-index 183ad3b..618e916 100644
+index 183ad3b80..618e91697 100644
 --- a/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx
 +++ b/apps/remix/app/components/general/settings-upsell/email-domains-upsell.tsx
 @@ -203,7 +203,7 @@ export const EmailDomainsUpsell = () => {
@@ -282,7 +282,7 @@ index 183ad3b..618e916 100644
            </div>
          </div>
 diff --git a/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx b/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx
-index 1444c1e..db41f95 100644
+index 1444c1ea1..db41f959b 100644
 --- a/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx
 +++ b/apps/remix/app/components/general/settings-upsell/sso-portal-upsell.tsx
 @@ -119,7 +119,7 @@ const PortalScene = ({ isStatic }: { isStatic: boolean }) => {
@@ -295,7 +295,7 @@ index 1444c1e..db41f95 100644
          </motion.div>
  
 diff --git a/apps/remix/app/components/general/site-footer.tsx b/apps/remix/app/components/general/site-footer.tsx
-index 5333cd0..c9c375e 100644
+index 5333cd014..c9c375e1e 100644
 --- a/apps/remix/app/components/general/site-footer.tsx
 +++ b/apps/remix/app/components/general/site-footer.tsx
 @@ -1,4 +1,8 @@
@@ -351,7 +351,7 @@ index 5333cd0..c9c375e 100644
    );
  };
 diff --git a/apps/remix/app/routes/_profile+/p.$url.tsx b/apps/remix/app/routes/_profile+/p.$url.tsx
-index e8998cb..5bc5377 100644
+index e8998cb88..5bc537757 100644
 --- a/apps/remix/app/routes/_profile+/p.$url.tsx
 +++ b/apps/remix/app/routes/_profile+/p.$url.tsx
 @@ -128,7 +128,7 @@ export default function PublicProfilePage({ loaderData }: Route.ComponentProps)
@@ -364,7 +364,7 @@ index e8998cb..5bc5377 100644
                  </Trans>
                </span>
 diff --git a/apps/remix/app/routes/_recipient+/_layout.tsx b/apps/remix/app/routes/_recipient+/_layout.tsx
-index ebe26d9..33244c3 100644
+index ebe26d9d4..33244c303 100644
 --- a/apps/remix/app/routes/_recipient+/_layout.tsx
 +++ b/apps/remix/app/routes/_recipient+/_layout.tsx
 @@ -14,7 +14,7 @@ import type { Route } from './+types/_layout';
@@ -377,7 +377,7 @@ index ebe26d9..33244c3 100644
    ];
  }
 diff --git a/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx b/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx
-index 205adb6..3b7efe9 100644
+index 205adb681..3b7efe93a 100644
 --- a/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx
 +++ b/apps/remix/app/routes/_recipient+/sign.$token+/_index.tsx
 @@ -481,7 +481,7 @@ const SigningPageV1 = ({ data }: { data: Awaited<ReturnType<typeof handleV1Loade
@@ -399,7 +399,7 @@ index 205adb6..3b7efe9 100644
                  .
                </Trans>
 diff --git a/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx b/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx
-index 4ab3e43..a1f75e5 100644
+index 4ab3e439f..a1f75e5ec 100644
 --- a/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx
 +++ b/apps/remix/app/routes/_share+/share.$slug.opengraph.tsx
 @@ -28,10 +28,10 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
@@ -436,7 +436,7 @@ index 4ab3e43..a1f75e5 100644
          },
          {
 diff --git a/apps/remix/app/routes/_unauthenticated+/_layout.tsx b/apps/remix/app/routes/_unauthenticated+/_layout.tsx
-index 069a5ed..e9eedd5 100644
+index 069a5edf8..e9eedd5b4 100644
 --- a/apps/remix/app/routes/_unauthenticated+/_layout.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/_layout.tsx
 @@ -13,10 +13,6 @@ export default function Layout() {
@@ -451,7 +451,7 @@ index 069a5ed..e9eedd5 100644
          </div>
  
 diff --git a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
-index 7018941..c8ae3b0 100644
+index 70189415c..c8ae3b0dc 100644
 --- a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
 @@ -16,7 +16,7 @@ export default function SignatureDisclosure() {
@@ -473,7 +473,7 @@ index 7018941..c8ae3b0 100644
              signatures and electronic transactions as outlined herein.
            </Trans>
 diff --git a/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx b/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx
-index 4f8d1ba..d1b8022 100644
+index 4f8d1ba2e..d1b802217 100644
 --- a/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/o.$orgUrl.signin.tsx
 @@ -207,7 +207,7 @@ export default function OrganisationSignIn({ loaderData }: Route.ComponentProps)
@@ -486,7 +486,7 @@ index 4f8d1ba..d1b8022 100644
          </div>
        </div>
 diff --git a/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx b/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx
-index 9df24a7..10e9649 100644
+index 9df24a741..10e964907 100644
 --- a/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/organisation.invite.$token.tsx
 @@ -276,7 +276,7 @@ const PendingInvitation = ({
@@ -499,7 +499,7 @@ index 9df24a7..10e9649 100644
          </p>
  
 diff --git a/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx b/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx
-index ce0697d..e41b47e 100644
+index ce0697d04..e41b47e90 100644
 --- a/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/verify-email.$token.tsx
 @@ -142,7 +142,7 @@ export default function VerifyEmailPage({ loaderData }: Route.ComponentProps) {
@@ -521,7 +521,7 @@ index ce0697d..e41b47e 100644
  
              <Button className="mt-4" asChild>
 diff --git a/apps/remix/app/utils/css-vars.ts b/apps/remix/app/utils/css-vars.ts
-index 009fa3f..651444e 100644
+index 009fa3f1a..651444e2c 100644
 --- a/apps/remix/app/utils/css-vars.ts
 +++ b/apps/remix/app/utils/css-vars.ts
 @@ -17,7 +17,9 @@ export const toNativeCssVars = (vars: TCssVarsSchema) => {
@@ -536,7 +536,7 @@ index 009fa3f..651444e 100644
    }
  
 diff --git a/apps/remix/app/utils/meta.ts b/apps/remix/app/utils/meta.ts
-index 3efc42d..7b0406d 100644
+index 3efc42dad..7b0406d62 100644
 --- a/apps/remix/app/utils/meta.ts
 +++ b/apps/remix/app/utils/meta.ts
 @@ -4,7 +4,7 @@ import { i18n, type MessageDescriptor } from '@lingui/core';
@@ -559,7 +559,7 @@ index 3efc42d..7b0406d 100644
        name: 'author',
 diff --git a/apps/remix/public/fonts/OFL-Newsreader.txt b/apps/remix/public/fonts/OFL-Newsreader.txt
 new file mode 100644
-index 0000000..03ad13c
+index 000000000..03ad13c32
 --- /dev/null
 +++ b/apps/remix/public/fonts/OFL-Newsreader.txt
 @@ -0,0 +1,93 @@
@@ -1788,7 +1788,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/docker/Dockerfile b/docker/Dockerfile
-index a7f5950..767aca3 100644
+index a7f595053..767aca323 100644
 --- a/docker/Dockerfile
 +++ b/docker/Dockerfile
 @@ -92,6 +92,12 @@ ENV NODE_OPTIONS="--max-old-space-size=8192"
@@ -1806,7 +1806,7 @@ index a7f5950..767aca3 100644
  ###########################
 diff --git a/docker/brand-rewrite.mjs b/docker/brand-rewrite.mjs
 new file mode 100644
-index 0000000..690c880
+index 000000000..690c8805d
 --- /dev/null
 +++ b/docker/brand-rewrite.mjs
 @@ -0,0 +1,79 @@
@@ -1891,7 +1891,7 @@ index 0000000..690c880
 +}
 diff --git a/docker/brand-rewrite.test.mjs b/docker/brand-rewrite.test.mjs
 new file mode 100644
-index 0000000..97a0590
+index 000000000..97a0590fe
 --- /dev/null
 +++ b/docker/brand-rewrite.test.mjs
 @@ -0,0 +1,38 @@
@@ -1934,7 +1934,7 @@ index 0000000..97a0590
 +  assert.equal(rewrite(once, 'x.css'), once);
 +});
 diff --git a/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts b/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts
-index f28e8e1..272e41f 100644
+index f28e8e120..272e41f36 100644
 --- a/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts
 +++ b/packages/app-tests/e2e/webhooks/webhooks-crud.spec.ts
 @@ -62,7 +62,7 @@ test('[WEBHOOKS]: create webhook', async ({ page }) => {
@@ -1956,7 +1956,7 @@ index f28e8e1..272e41f 100644
    // Submit the form
    await page.getByRole('button', { name: 'Update' }).click();
 diff --git a/packages/assets/site.webmanifest b/packages/assets/site.webmanifest
-index e396612..a0cc6f7 100644
+index e396612e8..a0cc6f7bc 100644
 --- a/packages/assets/site.webmanifest
 +++ b/packages/assets/site.webmanifest
 @@ -1,6 +1,6 @@
@@ -1969,7 +1969,7 @@ index e396612..a0cc6f7 100644
      {
        "src": "/android-chrome-192x192.png",
 diff --git a/packages/email/template-components/template-admin-user-created.tsx b/packages/email/template-components/template-admin-user-created.tsx
-index 428df50..e376f36 100644
+index 428df505f..e376f36a5 100644
 --- a/packages/email/template-components/template-admin-user-created.tsx
 +++ b/packages/email/template-components/template-admin-user-created.tsx
 @@ -15,11 +15,11 @@ export const TemplateAdminUserCreated = ({ resetPasswordLink, assetBaseUrl }: Te
@@ -1987,7 +1987,7 @@ index 428df50..e376f36 100644
  
          <Text className="my-1 text-center text-base text-muted-foreground">
 diff --git a/packages/email/template-components/template-branding-logo.tsx b/packages/email/template-components/template-branding-logo.tsx
-index 80ec8ac..9746ca3 100644
+index 80ec8ac31..9746ca3b5 100644
 --- a/packages/email/template-components/template-branding-logo.tsx
 +++ b/packages/email/template-components/template-branding-logo.tsx
 @@ -13,7 +13,7 @@ export type TemplateBrandingLogoProps = {
@@ -2009,7 +2009,7 @@ index 80ec8ac..9746ca3 100644
  
    const brandingLogo = <Img src={branding.brandingLogo} alt="Branding Logo" className={className} />;
 diff --git a/packages/email/template-components/template-confirmation-email.tsx b/packages/email/template-components/template-confirmation-email.tsx
-index a9a4e82..2033b5f 100644
+index a9a4e82ff..2033b5fd1 100644
 --- a/packages/email/template-components/template-confirmation-email.tsx
 +++ b/packages/email/template-components/template-confirmation-email.tsx
 @@ -15,7 +15,7 @@ export const TemplateConfirmationEmail = ({ confirmationLink, assetBaseUrl }: Te
@@ -2022,7 +2022,7 @@ index a9a4e82..2033b5f 100644
  
          <Text className="my-1 text-center text-base text-muted-foreground">
 diff --git a/packages/email/template-components/template-document-image.tsx b/packages/email/template-components/template-document-image.tsx
-index f6e9716..9578ce3 100644
+index f6e97162b..9578ce340 100644
 --- a/packages/email/template-components/template-document-image.tsx
 +++ b/packages/email/template-components/template-document-image.tsx
 @@ -16,7 +16,7 @@ export const TemplateDocumentImage = ({ assetBaseUrl, className }: TemplateDocum
@@ -2035,7 +2035,7 @@ index f6e9716..9578ce3 100644
          </Column>
  
 diff --git a/packages/email/template-components/template-footer.tsx b/packages/email/template-components/template-footer.tsx
-index 3efbbc9..924538c 100644
+index 3efbbc96f..924538c2c 100644
 --- a/packages/email/template-components/template-footer.tsx
 +++ b/packages/email/template-components/template-footer.tsx
 @@ -35,7 +35,7 @@ export const TemplateFooter = ({ isDocument = true, reportUrl }: TemplateFooterP
@@ -2048,7 +2048,7 @@ index 3efbbc9..924538c 100644
              .
            </Trans>
 diff --git a/packages/email/templates/admin-user-created.tsx b/packages/email/templates/admin-user-created.tsx
-index a27de56..099e7af 100644
+index a27de5640..099e7afe9 100644
 --- a/packages/email/templates/admin-user-created.tsx
 +++ b/packages/email/templates/admin-user-created.tsx
 @@ -13,7 +13,7 @@ export const AdminUserCreatedTemplate = ({
@@ -2070,7 +2070,7 @@ index a27de56..099e7af 100644
                />
  
 diff --git a/packages/email/templates/confirm-team-email.tsx b/packages/email/templates/confirm-team-email.tsx
-index fc22489..7e4ce53 100644
+index fc22489bd..7e4ce536e 100644
 --- a/packages/email/templates/confirm-team-email.tsx
 +++ b/packages/email/templates/confirm-team-email.tsx
 @@ -25,7 +25,7 @@ export const ConfirmTeamEmailTemplate = ({
@@ -2101,7 +2101,7 @@ index fc22489..7e4ce53 100644
                    </Trans>
                  </Text>
 diff --git a/packages/email/templates/organisation-account-link-confirmation.tsx b/packages/email/templates/organisation-account-link-confirmation.tsx
-index e0de283..4f480cc 100644
+index e0de28312..4f480cc7e 100644
 --- a/packages/email/templates/organisation-account-link-confirmation.tsx
 +++ b/packages/email/templates/organisation-account-link-confirmation.tsx
 @@ -25,7 +25,7 @@ export const OrganisationAccountLinkConfirmationTemplate = ({
@@ -2132,7 +2132,7 @@ index e0de283..4f480cc 100644
                    </Trans>
                  </Text>
 diff --git a/packages/email/templates/organisation-invite.tsx b/packages/email/templates/organisation-invite.tsx
-index b448e78..237a4c6 100644
+index b448e7808..237a4c619 100644
 --- a/packages/email/templates/organisation-invite.tsx
 +++ b/packages/email/templates/organisation-invite.tsx
 @@ -24,7 +24,7 @@ export const OrganisationInviteEmailTemplate = ({
@@ -2154,7 +2154,7 @@ index b448e78..237a4c6 100644
  
                <Text className="my-1 text-center text-base">
 diff --git a/packages/email/templates/organisation-join.tsx b/packages/email/templates/organisation-join.tsx
-index 57ac883..5dee803 100644
+index 57ac8835f..5dee803ba 100644
 --- a/packages/email/templates/organisation-join.tsx
 +++ b/packages/email/templates/organisation-join.tsx
 @@ -26,7 +26,7 @@ export const OrganisationJoinEmailTemplate = ({
@@ -2167,7 +2167,7 @@ index 57ac883..5dee803 100644
    return (
      <Html>
 diff --git a/packages/email/templates/organisation-leave.tsx b/packages/email/templates/organisation-leave.tsx
-index c2dbec1..0b3ea90 100644
+index c2dbec1cc..0b3ea9035 100644
 --- a/packages/email/templates/organisation-leave.tsx
 +++ b/packages/email/templates/organisation-leave.tsx
 @@ -26,7 +26,7 @@ export const OrganisationLeaveEmailTemplate = ({
@@ -2180,7 +2180,7 @@ index c2dbec1..0b3ea90 100644
    return (
      <Html>
 diff --git a/packages/email/templates/team-email-removed.tsx b/packages/email/templates/team-email-removed.tsx
-index f5fe3a5..c480bcd 100644
+index f5fe3a5ae..c480bcd83 100644
 --- a/packages/email/templates/team-email-removed.tsx
 +++ b/packages/email/templates/team-email-removed.tsx
 @@ -25,7 +25,7 @@ export const TeamEmailRemovedTemplate = ({
@@ -2193,7 +2193,7 @@ index f5fe3a5..c480bcd 100644
    return (
      <Html>
 diff --git a/packages/lib/constants/brand.ts b/packages/lib/constants/brand.ts
-index 42ac746..f4c9685 100644
+index 42ac74605..f4c96858c 100644
 --- a/packages/lib/constants/brand.ts
 +++ b/packages/lib/constants/brand.ts
 @@ -6,7 +6,7 @@
@@ -2206,7 +2206,7 @@ index 42ac746..f4c9685 100644
  export const BRAND_COMPANY_NAME = 'The Doodle Project LLC';
  
 diff --git a/packages/lib/constants/pdf.test.ts b/packages/lib/constants/pdf.test.ts
-index dc9f5e7..8e82a0d 100644
+index dc9f5e7d7..8e82a0d98 100644
 --- a/packages/lib/constants/pdf.test.ts
 +++ b/packages/lib/constants/pdf.test.ts
 @@ -3,19 +3,19 @@ import { describe, expect, it } from 'vitest';
@@ -2235,22 +2235,27 @@ index dc9f5e7..8e82a0d 100644
  
    it('returns the Noto chain for any non-ASCII character', () => {
 diff --git a/packages/lib/constants/pdf.ts b/packages/lib/constants/pdf.ts
-index 6aa56a6..8684fe2 100644
+index 81dafea3a..8684fe24d 100644
 --- a/packages/lib/constants/pdf.ts
 +++ b/packages/lib/constants/pdf.ts
-@@ -7,9 +7,9 @@ export const DEFAULT_SIGNATURE_TEXT_FONT_SIZE = 18;
+@@ -1,3 +1,5 @@
++import { NEXT_PUBLIC_WEBAPP_URL } from './app';
++
+ export const DEFAULT_STANDARD_FONT_SIZE = 12;
+ export const DEFAULT_HANDWRITING_FONT_SIZE = 50;
+ export const DEFAULT_SIGNATURE_TEXT_FONT_SIZE = 18;
+@@ -5,7 +7,9 @@ export const DEFAULT_SIGNATURE_TEXT_FONT_SIZE = 18;
  export const MIN_STANDARD_FONT_SIZE = 8;
  export const MIN_HANDWRITING_FONT_SIZE = 20;
  
--export const CAVEAT_FONT_PATH = () => `${NEXT_PUBLIC_WEBAPP_URL()}/fonts/caveat.ttf`;
-+export const SIGNATURE_FONT_PATH = () => `${NEXT_PUBLIC_WEBAPP_URL()}/fonts/newsreader-italic.ttf`;
- 
 -const SIGNATURE_FONT_FAMILY_CAVEAT = 'Caveat';
++export const SIGNATURE_FONT_PATH = () => `${NEXT_PUBLIC_WEBAPP_URL()}/fonts/newsreader-italic.ttf`;
++
 +const SIGNATURE_FONT_FAMILY_SIGNATURE = 'Newsreader';
  
  // CN-before-JP: the JP Noto file's Han glyphs use JP shapes, so pure-CN
  // text would otherwise render with JP forms. Family names sync with
-@@ -21,7 +21,7 @@ const isASCII = (str: string) => /^\p{ASCII}*$/u.test(str);
+@@ -17,7 +21,7 @@ const isASCII = (str: string) => /^\p{ASCII}*$/u.test(str);
  
  // Deliberately never mix handwriting + sans-serif within one signature.
  export const getSignatureFontFamily = (typedSignatureText: string): string =>
@@ -2260,7 +2265,7 @@ index 6aa56a6..8684fe2 100644
  export const PDF_SIZE_A4_72PPI = {
    width: 595,
 diff --git a/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts b/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts
-index b7a1300..c1c9d71 100644
+index b7a1300bb..c1c9d7170 100644
 --- a/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts
 +++ b/packages/lib/jobs/definitions/emails/send-admin-user-created-email.handler.ts
 @@ -60,7 +60,7 @@ export const run = async ({ payload, io }: { payload: TSendAdminUserCreatedEmail
@@ -2273,7 +2278,7 @@ index b7a1300..c1c9d71 100644
      text,
    });
 diff --git a/packages/lib/server-only/organisation/create-organisation-member-invites.ts b/packages/lib/server-only/organisation/create-organisation-member-invites.ts
-index 4f17267..c13d851 100644
+index 4f17267f4..c13d851d6 100644
 --- a/packages/lib/server-only/organisation/create-organisation-member-invites.ts
 +++ b/packages/lib/server-only/organisation/create-organisation-member-invites.ts
 @@ -193,7 +193,7 @@ export const sendOrganisationMemberInviteEmail = async ({
@@ -2286,7 +2291,7 @@ index 4f17267..c13d851 100644
      text,
    });
 diff --git a/packages/lib/server-only/pdf/helpers.ts b/packages/lib/server-only/pdf/helpers.ts
-index afe53e1..2312079 100644
+index afe53e170..231207913 100644
 --- a/packages/lib/server-only/pdf/helpers.ts
 +++ b/packages/lib/server-only/pdf/helpers.ts
 @@ -14,10 +14,10 @@ import { match } from 'ts-pattern';
@@ -2303,7 +2308,7 @@ index afe53e1..2312079 100644
    }
  
 diff --git a/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts b/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts
-index db71e2f..dda7b21 100644
+index db71e2f97..dda7b2143 100644
 --- a/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts
 +++ b/packages/lib/server-only/pdf/insert-field-in-pdf-v1.ts
 @@ -28,8 +28,8 @@ import {
@@ -2333,7 +2338,7 @@ index db71e2f..dda7b21 100644
  
    await match(field)
 diff --git a/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts b/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts
-index fdd5515..ce60a71 100644
+index fdd5515e8..ce60a713b 100644
 --- a/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts
 +++ b/packages/lib/server-only/pdf/legacy-insert-field-in-pdf.ts
 @@ -28,8 +28,8 @@ import {
@@ -2363,7 +2368,7 @@ index fdd5515..ce60a71 100644
  
    await match(field)
 diff --git a/packages/lib/server-only/team/create-team-email-verification.ts b/packages/lib/server-only/team/create-team-email-verification.ts
-index eaf8872..1fc6273 100644
+index eaf88722b..1fc6273b5 100644
 --- a/packages/lib/server-only/team/create-team-email-verification.ts
 +++ b/packages/lib/server-only/team/create-team-email-verification.ts
 @@ -138,7 +138,7 @@ export const sendTeamEmailVerificationEmail = async (email: string, token: strin
@@ -2376,7 +2381,7 @@ index eaf8872..1fc6273 100644
      text,
    });
 diff --git a/packages/lib/server-only/team/delete-team.ts b/packages/lib/server-only/team/delete-team.ts
-index 98cc711..4944a4d 100644
+index 98cc711b6..4944a4d98 100644
 --- a/packages/lib/server-only/team/delete-team.ts
 +++ b/packages/lib/server-only/team/delete-team.ts
 @@ -138,7 +138,7 @@ export const sendTeamDeleteEmail = async ({ email, team, organisationId }: SendT
@@ -2389,7 +2394,7 @@ index 98cc711..4944a4d 100644
      text,
    });
 diff --git a/packages/tailwind-config/index.cjs b/packages/tailwind-config/index.cjs
-index 28e1d5d..22bd664 100644
+index 28e1d5de4..22bd66495 100644
 --- a/packages/tailwind-config/index.cjs
 +++ b/packages/tailwind-config/index.cjs
 @@ -43,11 +43,11 @@ module.exports = {
@@ -2438,7 +2443,7 @@ index 28e1d5d..22bd664 100644
          dawn: {
            DEFAULT: '#aaa89f',
 diff --git a/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts b/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts
-index aa00400..6fedee2 100644
+index aa0040035..6fedee2b8 100644
 --- a/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts
 +++ b/packages/trpc/server/admin-router/email-transport/send-test-email-transport.ts
 @@ -40,7 +40,7 @@ export const sendTestEmailTransportRoute = adminProcedure
@@ -2451,7 +2456,7 @@ index aa00400..6fedee2 100644
        });
      } catch (err) {
 diff --git a/packages/ui/primitives/card.tsx b/packages/ui/primitives/card.tsx
-index 2789702..1436789 100644
+index 278970278..14367892e 100644
 --- a/packages/ui/primitives/card.tsx
 +++ b/packages/ui/primitives/card.tsx
 @@ -30,10 +30,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
@@ -2467,7 +2472,7 @@ index 2789702..1436789 100644
              'dark:shadow-[0]': true,
            },
 diff --git a/packages/ui/primitives/signature-pad/signature-render.tsx b/packages/ui/primitives/signature-pad/signature-render.tsx
-index f8bdd79..006eb87 100644
+index f8bdd7973..006eb8743 100644
 --- a/packages/ui/primitives/signature-pad/signature-render.tsx
 +++ b/packages/ui/primitives/signature-pad/signature-render.tsx
 @@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
@@ -2480,7 +2485,7 @@ index f8bdd79..006eb87 100644
  export type SignatureRenderProps = {
    className?: string;
 diff --git a/packages/ui/styles/theme.css b/packages/ui/styles/theme.css
-index 04bccf8..9b690a7 100644
+index 04bccf85d..9b690a799 100644
 --- a/packages/ui/styles/theme.css
 +++ b/packages/ui/styles/theme.css
 @@ -2,50 +2,114 @@

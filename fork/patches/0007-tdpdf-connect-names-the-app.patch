@@ -1,5 +1,5 @@
 diff --git a/apps/remix/app/routes/_unauthenticated+/connect.tdpdf.tsx b/apps/remix/app/routes/_unauthenticated+/connect.tdpdf.tsx
-index 3b7ca5ab..7e2ebec4 100644
+index 3b7ca5ab7..7e2ebec47 100644
 --- a/apps/remix/app/routes/_unauthenticated+/connect.tdpdf.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/connect.tdpdf.tsx
 @@ -2,6 +2,7 @@ import { getOptionalSession } from '@documenso/auth/server/lib/utils/get-session
@@ -82,7 +82,7 @@ index 3b7ca5ab..7e2ebec4 100644
          </p>
        )}
 diff --git a/packages/lib/server-only/connect/tdpdf-connect.test.ts b/packages/lib/server-only/connect/tdpdf-connect.test.ts
-index 9bd4cb9c..feb387a8 100644
+index 9bd4cb9c3..feb387a8b 100644
 --- a/packages/lib/server-only/connect/tdpdf-connect.test.ts
 +++ b/packages/lib/server-only/connect/tdpdf-connect.test.ts
 @@ -8,6 +8,7 @@ vi.mock('../public-api/create-api-token', () => ({
@@ -123,7 +123,7 @@ index 9bd4cb9c..feb387a8 100644
      const code = await createConnectCode({ userId: 7, teamId: 9, codeChallenge: challenge, redirectUri });
  
 diff --git a/packages/lib/server-only/connect/tdpdf-connect.ts b/packages/lib/server-only/connect/tdpdf-connect.ts
-index b102914a..239c208e 100644
+index b102914a5..239c208ef 100644
 --- a/packages/lib/server-only/connect/tdpdf-connect.ts
 +++ b/packages/lib/server-only/connect/tdpdf-connect.ts
 @@ -61,6 +61,25 @@ export const isValidCodeVerifier = (value: string) => /^[A-Za-z0-9._~-]{43,128}$

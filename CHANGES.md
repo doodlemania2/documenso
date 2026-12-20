@@ -123,6 +123,9 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
   fields (#3581) and the typography and woff2 webfonts change (#3103). Upstream's migrations for these are not
   shipped, so the database schema stays as in v2.22.0 plus 2.23's fixes. Everything else in 2.23 is adopted
   (team-deletion and field-meta validation fixes, the API v1 recipients fix, pagination tie-breaker, cancelled
-  documents hidden from the inbox, dependency upgrades).
+  documents hidden from the inbox, dependency upgrades). Reverting grouped fields (#3581) also drops hardening that
+  upstream bundled into it: `lockEnvelope` and in-transaction re-validation when creating or updating envelope
+  fields, `assertFieldIdsUnique`, and the embed-edit recipient id pass-through. Production runs v2.22.0 without
+  them today, so this is parity, not a regression.
 - **CI trust guard** (`.forgejo/workflows/ci.yml`, TDP-1066): the five required checks each gain a sandbox twin on
   `tdp-sandbox` for fork and AGit pull requests; `notify-failure` stays trusted-only.

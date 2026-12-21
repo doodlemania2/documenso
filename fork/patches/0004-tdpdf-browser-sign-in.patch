@@ -239,32 +239,9 @@ index 000000000..d1107d9cd
 +    </fetcher.Form>
 +  );
 +}
-diff --git a/apps/remix/server/router.ts b/apps/remix/server/router.ts
-index bb9610371..a95dddd81 100644
---- a/apps/remix/server/router.ts
-+++ b/apps/remix/server/router.ts
-@@ -26,6 +26,7 @@ import { requestId } from 'hono/request-id';
- import type { Logger } from 'pino';
- 
- import { aiRoute } from './api/ai/route';
-+import { connectRoute } from './api/connect/connect';
- import { downloadRoute } from './api/download/download';
- import { filesRoute } from './api/files/files';
- import { type AppContext, appContext } from './context';
-@@ -126,6 +127,10 @@ app.route('/api/auth', auth);
- app.use('/api/files/upload-pdf', fileRateLimitMiddleware);
- app.route('/api/files', filesRoute);
- 
-+// TDPdf desktop sign-in: code-for-token exchange.
-+app.use('/api/connect/*', apiV2RateLimitMiddleware);
-+app.route('/api/connect', connectRoute);
-+
- // AI route.
- app.use('/api/ai/*', aiRateLimitMiddleware);
- app.route('/api/ai', aiRoute);
 diff --git a/apps/remix/server/api/connect/connect.ts b/apps/remix/server/api/connect/connect.ts
 new file mode 100644
-index 0000000..aed5fd6
+index 000000000..aed5fd61e
 --- /dev/null
 +++ b/apps/remix/server/api/connect/connect.ts
 @@ -0,0 +1,41 @@
@@ -309,9 +286,32 @@ index 0000000..aed5fd6
 +    return c.json({ error: 'server_error' }, 500);
 +  }
 +});
+diff --git a/apps/remix/server/router.ts b/apps/remix/server/router.ts
+index bb9610371..a95dddd81 100644
+--- a/apps/remix/server/router.ts
++++ b/apps/remix/server/router.ts
+@@ -26,6 +26,7 @@ import { requestId } from 'hono/request-id';
+ import type { Logger } from 'pino';
+ 
+ import { aiRoute } from './api/ai/route';
++import { connectRoute } from './api/connect/connect';
+ import { downloadRoute } from './api/download/download';
+ import { filesRoute } from './api/files/files';
+ import { type AppContext, appContext } from './context';
+@@ -126,6 +127,10 @@ app.route('/api/auth', auth);
+ app.use('/api/files/upload-pdf', fileRateLimitMiddleware);
+ app.route('/api/files', filesRoute);
+ 
++// TDPdf desktop sign-in: code-for-token exchange.
++app.use('/api/connect/*', apiV2RateLimitMiddleware);
++app.route('/api/connect', connectRoute);
++
+ // AI route.
+ app.use('/api/ai/*', aiRateLimitMiddleware);
+ app.route('/api/ai', aiRoute);
 diff --git a/packages/lib/server-only/connect/tdpdf-connect.test.ts b/packages/lib/server-only/connect/tdpdf-connect.test.ts
 new file mode 100644
-index 0000000..9bd4cb9
+index 000000000..9bd4cb9c3
 --- /dev/null
 +++ b/packages/lib/server-only/connect/tdpdf-connect.test.ts
 @@ -0,0 +1,97 @@
@@ -414,7 +414,7 @@ index 0000000..9bd4cb9
 +});
 diff --git a/packages/lib/server-only/connect/tdpdf-connect.ts b/packages/lib/server-only/connect/tdpdf-connect.ts
 new file mode 100644
-index 0000000..b102914
+index 000000000..b102914a5
 --- /dev/null
 +++ b/packages/lib/server-only/connect/tdpdf-connect.ts
 @@ -0,0 +1,167 @@

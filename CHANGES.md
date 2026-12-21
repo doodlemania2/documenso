@@ -111,3 +111,21 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
   For the Foliolum web callback, `/connect/tdpdf` says "Foliolum (app.foliolum.app) is asking…" and the API token it
   creates is named "Foliolum (date)"; the loopback desktop flow is unchanged ("TDPdf on your computer", "TDPdf (date)").
   Keyed on the exact redirect URI, from the signed code on redemption.
+
+## 2026-12-20 — against v2.23.1 (`24f5841736c0687df0be7932a356e727812e734a`)
+
+- **Upstream moved from v2.22.0 to v2.23.1** at Derek's request (TDP-1337). Image tag `v2.23.1-tdp.1`. All of
+  patches 0001-0011 were re-applied; patch 0010 needed one hand merge in `packages/lib/constants/pdf.ts` because
+  upstream deleted the Caveat font helper that 0010 replaces.
+- **Four upstream 2.23 changes are switched off** (`fork/patches/0000-revert-upstream-2.23-features.patch`, applied
+  first). It reverts, in a scratch clone and exported as one patch: external 2FA codes for recipients (#3428), the
+  admin overhaul (experimental rules #3447, layout #3636, user filtering #3637, tag management #3640), grouped
+  fields (#3581) and the typography and woff2 webfonts change (#3103). Upstream's migrations for these are not
+  shipped, so the database schema stays as in v2.22.0 plus 2.23's fixes. Everything else in 2.23 is adopted
+  (team-deletion and field-meta validation fixes, the API v1 recipients fix, pagination tie-breaker, cancelled
+  documents hidden from the inbox, dependency upgrades). Reverting grouped fields (#3581) also drops hardening that
+  upstream bundled into it: `lockEnvelope` and in-transaction re-validation when creating or updating envelope
+  fields, `assertFieldIdsUnique`, and the embed-edit recipient id pass-through. Production runs v2.22.0 without
+  them today, so this is parity, not a regression.
+- **CI trust guard** (`.forgejo/workflows/ci.yml`, TDP-1066): the five required checks each gain a sandbox twin on
+  `tdp-sandbox` for fork and AGit pull requests; `notify-failure` stays trusted-only.

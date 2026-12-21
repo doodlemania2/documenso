@@ -1,0 +1,12 @@
+# Extends gitleaks' default rules. One narrow allowlist entry (TDP-1337).
+[extend]
+useDefault = true
+
+# fork/patches/0000 reverts upstream 2.23 changes, and one of the files it deletes is upstream's
+# sign-webhook-request spec, which carries the public reference vector from the Standard Webhooks
+# libraries (a published test value, not a credential). The patch shows it as a removed line.
+# Allowed only for this path and this rule; every other file and rule is still scanned.
+[[allowlists]]
+description = "Standard Webhooks public test vector inside the 0000 revert patch"
+targetRules = ["generic-api-key"]
+paths = ['''^fork/patches/0000-revert-upstream-2\.23-features\.patch$''']

@@ -1,5 +1,5 @@
 diff --git a/apps/remix/app/components/general/branding-logo.tsx b/apps/remix/app/components/general/branding-logo.tsx
-index df13fc0..3f1cba8 100644
+index df13fc0d4..3f1cba898 100644
 --- a/apps/remix/app/components/general/branding-logo.tsx
 +++ b/apps/remix/app/components/general/branding-logo.tsx
 @@ -9,7 +9,7 @@ export type LogoProps = SVGAttributes<SVGSVGElement>;
@@ -20036,7 +20036,7 @@ zEm!*-^|uY$a#lc-?0RQ~xOfr+8SsB)B3Aw57wq^T=>4lROeogdvl7C@q;6?eymDCK
 UKB~T0C^wFVimr0Cl1=#k0m2X!H~;_u
 
 diff --git a/packages/email/template-components/template-branding-logo.tsx b/packages/email/template-components/template-branding-logo.tsx
-index 9746ca3..64f054d 100644
+index 9746ca3b5..64f054d70 100644
 --- a/packages/email/template-components/template-branding-logo.tsx
 +++ b/packages/email/template-components/template-branding-logo.tsx
 @@ -23,7 +23,8 @@ export const TemplateBrandingLogo = ({ assetBaseUrl, className = 'mb-4 h-6' }: T
@@ -20050,7 +20050,7 @@ index 9746ca3..64f054d 100644
  
    const brandingLogo = <Img src={branding.brandingLogo} alt="Branding Logo" className={className} />;
 diff --git a/packages/email/templates/account-disabled.tsx b/packages/email/templates/account-disabled.tsx
-index 628ae92..0f0679b 100644
+index 628ae92d1..0f0679b5d 100644
 --- a/packages/email/templates/account-disabled.tsx
 +++ b/packages/email/templates/account-disabled.tsx
 @@ -26,7 +26,7 @@ export const AccountDisabledEmailTemplate = ({

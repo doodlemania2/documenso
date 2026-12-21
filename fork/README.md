@@ -36,6 +36,15 @@ fork/
 
 ## The patches
 
+### 0000 — upstream 2.23 features switched off
+
+Applied before everything else. Reverts the seven upstream commits for external recipient 2FA codes (#3428),
+the admin overhaul (#3447, #3636, #3637, #3640), grouped fields (#3581) and the typography and woff2 webfonts
+change (#3103), so v2.23.1 behaves like v2.22.0 for those, and adopts the rest of 2.23. Regenerate it by
+cloning the tag, `git revert` the commits newest first (resolve the two conflicts by dropping upstream's
+embed `version-mismatch` guard and its test), then `git diff --binary v2.23.1 HEAD`. Patches 0001-0011 are
+generated on top of the result.
+
 ### 0001 — Azure Key Vault signing transport (`azure-kv`)
 
 - `packages/signing/transports/azure-key-vault.ts`: a `Signer` for
@@ -239,7 +248,7 @@ Add a web app to both `ALLOWED_WEB_REDIRECT_URIS` and `WEB_CLIENT_NAMES`.
 
 ```bash
 source ~/.nvm/nvm.sh && nvm use 24          # upstream requires Node >= 24
-git clone --depth 1 --branch v2.22.0 https://github.com/documenso/documenso.git fork/upstream
+git clone --depth 1 --branch v2.23.1 https://github.com/documenso/documenso.git fork/upstream
 cd fork/upstream
 git apply ../patches/*.patch
 npm ci

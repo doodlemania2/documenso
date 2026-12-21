@@ -1,5 +1,5 @@
 diff --git a/docker/Dockerfile b/docker/Dockerfile
-index 22cad2e..a7f5950 100644
+index 22cad2ecb..a7f595053 100644
 --- a/docker/Dockerfile
 +++ b/docker/Dockerfile
 @@ -137,6 +137,11 @@ RUN rm -rf \
@@ -16,7 +16,7 @@ index 22cad2e..a7f5950 100644
  COPY --from=installer --chown=nodejs:nodejs /app/packages/prisma/migrations ./packages/prisma/migrations
 diff --git a/docker/otel/package-lock.json b/docker/otel/package-lock.json
 new file mode 100644
-index 0000000..d268b05
+index 000000000..d268b056a
 --- /dev/null
 +++ b/docker/otel/package-lock.json
 @@ -0,0 +1,907 @@
@@ -929,7 +929,7 @@ index 0000000..d268b05
 +}
 diff --git a/docker/otel/package.json b/docker/otel/package.json
 new file mode 100644
-index 0000000..e6694ff
+index 000000000..e6694ff98
 --- /dev/null
 +++ b/docker/otel/package.json
 @@ -0,0 +1,18 @@
@@ -953,7 +953,7 @@ index 0000000..e6694ff
 +}
 diff --git a/docker/otel/register.mjs b/docker/otel/register.mjs
 new file mode 100644
-index 0000000..8871117
+index 000000000..8871117ea
 --- /dev/null
 +++ b/docker/otel/register.mjs
 @@ -0,0 +1,78 @@
@@ -1036,7 +1036,7 @@ index 0000000..8871117
 +  console.error('[otel] disabled, could not start:', err?.message ?? err);
 +}
 diff --git a/docker/start.sh b/docker/start.sh
-index 7121790..d06145d 100755
+index 7121790ba..d06145dde 100755
 --- a/docker/start.sh
 +++ b/docker/start.sh
 @@ -31,4 +31,9 @@ printf "🗄️  Running database migrations...\n"

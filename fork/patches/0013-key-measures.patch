@@ -1,0 +1,321 @@
+diff --git a/apps/remix/server/router.ts b/apps/remix/server/router.ts
+index a95dddd81..7aba210cf 100644
+--- a/apps/remix/server/router.ts
++++ b/apps/remix/server/router.ts
+@@ -12,6 +12,7 @@ import {
+   apiV2RateLimit,
+   fileUploadRateLimit,
+ } from '@documenso/lib/server-only/rate-limit/rate-limits';
++import { registerKeyMeasures } from '@documenso/lib/server-only/telemetry/key-measures';
+ import { TelemetryClient } from '@documenso/lib/server-only/telemetry/telemetry-client';
+ import { migrateDeletedAccountServiceAccount } from '@documenso/lib/server-only/user/service-accounts/deleted-account';
+ import { migrateLegacyServiceAccount } from '@documenso/lib/server-only/user/service-accounts/legacy-service-account';
+@@ -178,6 +179,9 @@ void LicenseClient.start();
+ // No-op for Inngest provider which handles cron externally.
+ jobsClient.startCron();
+ 
++// TDPdf fork: key measures for the fleet dashboard. No-op unless the OpenTelemetry sidecar is loaded.
++registerKeyMeasures();
++
+ void migrateDeletedAccountServiceAccount();
+ void migrateLegacyServiceAccount();
+ 
+diff --git a/docker/otel/register.mjs b/docker/otel/register.mjs
+index e7883938f..79f139bd0 100644
+--- a/docker/otel/register.mjs
++++ b/docker/otel/register.mjs
+@@ -20,7 +20,7 @@ try {
+   const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-proto');
+   const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics');
+   const { BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs');
+-  const { logs, SeverityNumber } = await import('@opentelemetry/api');
++  const { logs, metrics, SeverityNumber } = await import('@opentelemetry/api');
+   const { redacting, redactText } = await import('./redact.mjs');
+ 
+   process.env.OTEL_SERVICE_NAME ??= 'documenso';
+@@ -47,6 +47,31 @@ try {
+   });
+   sdk.start();
+ 
++  // Key measures (counts and times only). The app calls this through packages/lib/utils/key-measures.ts.
++  const meter = metrics.getMeter('documenso-key-measures');
++  const counters = {
++    'documenso.documents.sent': [{}],
++    'documenso.documents.signed': [{}],
++    'documenso.mail.sent': [{ result: 'ok' }, { result: 'error' }],
++  };
++  for (const [name, series] of Object.entries(counters)) {
++    counters[name] = meter.createCounter(name);
++    // Start at 0, so "none" can be told apart from "not reported".
++    for (const attributes of series) counters[name].add(0, attributes);
++  }
++  globalThis.__tdpdfKeyMeasures = {
++    count: (name, result) => counters[name]?.add(1, result ? { result } : {}),
++    gauge: (name, unit, read) =>
++      meter.createObservableGauge(name, { unit }).addCallback(async (observer) => {
++        try {
++          const value = await read();
++          if (typeof value === 'number') observer.observe(value);
++        } catch {
++          // Report nothing rather than a wrong number.
++        }
++      }),
++  };
++
+   // Send console output to SigNoz as log records, and still print it.
+   const logger = logs.getLogger('documenso-console');
+   const levels = {
+diff --git a/packages/email/mailer.ts b/packages/email/mailer.ts
+index e357e1f46..863fa1d99 100644
+--- a/packages/email/mailer.ts
++++ b/packages/email/mailer.ts
+@@ -1,4 +1,5 @@
+ import { env } from '@documenso/lib/utils/env';
++import { countMail } from '@documenso/lib/utils/key-measures';
+ import { ResendTransport } from '@documenso/nodemailer-resend';
+ import type { Transporter } from 'nodemailer';
+ import { createTransport } from 'nodemailer';
+@@ -105,4 +106,4 @@ const getTransport = (): Transporter => {
+   });
+ };
+ 
+-export const mailer = getTransport();
++export const mailer = countMail(getTransport());
+diff --git a/packages/lib/jobs/definitions/internal/seal-document.handler.ts b/packages/lib/jobs/definitions/internal/seal-document.handler.ts
+index f0df38b2b..1eb5fedeb 100644
+--- a/packages/lib/jobs/definitions/internal/seal-document.handler.ts
++++ b/packages/lib/jobs/definitions/internal/seal-document.handler.ts
+@@ -32,6 +32,7 @@ import { fieldsContainUnsignedRequiredField } from '../../../utils/advanced-fiel
+ import { isDocumentCompleted } from '../../../utils/document';
+ import { createDocumentAuditLogData } from '../../../utils/document-audit-logs';
+ import { mapDocumentIdToSecondaryId } from '../../../utils/envelope';
++import { countMeasure } from '../../../utils/key-measures';
+ import { jobs } from '../../client';
+ import type { JobRunIO } from '../../client/_internal/job';
+ import type { TSealDocumentJobDefinition } from './seal-document';
+@@ -325,6 +326,10 @@ export const run = async ({ payload, io }: { payload: TSealDocumentJobDefinition
+       });
+     });
+ 
++    if (!isRejected && !isResealing) {
++      countMeasure('documenso.documents.signed');
++    }
++
+     return {
+       envelopeId: envelope.id,
+       envelopeStatus: envelope.status,
+diff --git a/packages/lib/server-only/cert/cert-status.ts b/packages/lib/server-only/cert/cert-status.ts
+index eaf67343e..d3b429803 100644
+--- a/packages/lib/server-only/cert/cert-status.ts
++++ b/packages/lib/server-only/cert/cert-status.ts
+@@ -5,6 +5,26 @@ import { createLocalSigner } from '@documenso/signing/transports/local';
+ 
+ import { NEXT_PRIVATE_SIGNING_TRANSPORT } from '../../constants/app';
+ 
++const loadSigningCertificate = async (transport: 'local' | 'azure-kv') => {
++  const signingCertificate =
++    transport === 'azure-kv'
++      ? loadAzureKeyVaultCertificates()[0]
++      : (await createLocalSigner({ buildChain: false })).certificate;
++
++  return new X509Certificate(Buffer.from(signingCertificate));
++};
++
++/** TDPdf fork: when the signing certificate expires, in Unix seconds, or null when this process cannot tell. */
++export const getCertificateExpiry = async () => {
++  const transport = NEXT_PRIVATE_SIGNING_TRANSPORT();
++
++  if (transport !== 'local' && transport !== 'azure-kv') {
++    return null;
++  }
++
++  return Math.floor(new Date((await loadSigningCertificate(transport)).validTo).getTime() / 1000);
++};
++
+ /**
+  * Whether the local P12 opens with the configured passphrase and is in date.
+  * Skips AIA so this stays offline. gcloud-hsm and csc always report available.
+@@ -26,12 +46,7 @@ export const getCertificateStatus = async () => {
+   }
+ 
+   try {
+-    const signingCertificate =
+-      transport === 'azure-kv'
+-        ? loadAzureKeyVaultCertificates()[0]
+-        : (await createLocalSigner({ buildChain: false })).certificate;
+-
+-    const certificate = new X509Certificate(Buffer.from(signingCertificate));
++    const certificate = await loadSigningCertificate(transport);
+ 
+     const now = new Date();
+ 
+diff --git a/packages/lib/server-only/document/send-document.ts b/packages/lib/server-only/document/send-document.ts
+index 338af1218..7fcfce024 100644
+--- a/packages/lib/server-only/document/send-document.ts
++++ b/packages/lib/server-only/document/send-document.ts
+@@ -40,6 +40,7 @@ import { extractDocumentAuthMethods } from '../../utils/document-auth';
+ import { type EnvelopeIdOptions, mapSecondaryIdToDocumentId } from '../../utils/envelope';
+ import { assertEnvelopeContentLimits, getContentsMissingImages } from '../../utils/envelope-content';
+ import { toCheckboxCustomText, toRadioCustomText } from '../../utils/fields';
++import { countMeasure } from '../../utils/key-measures';
+ import { getRecipientsInActiveSigningStep } from '../../utils/recipient-groups';
+ import { getRecipientsWithMissingFields, isRecipientEmailValidForSending } from '../../utils/recipients';
+ import { loadContentImages } from '../data-content/load-content-images';
+@@ -458,6 +459,10 @@ export const sendDocument = async ({ id, userId, teamId, sendEmail, requestMetad
+     );
+   }
+ 
++  if (envelope.status === DocumentStatus.DRAFT) {
++    countMeasure('documenso.documents.sent');
++  }
++
+   await triggerWebhook({
+     event: WebhookTriggerEvents.DOCUMENT_SENT,
+     data: ZWebhookDocumentSchema.parse(mapEnvelopeToWebhookDocumentPayload(updatedEnvelope)),
+diff --git a/packages/lib/server-only/email/resolve-email-transport.ts b/packages/lib/server-only/email/resolve-email-transport.ts
+index f83dc318d..be02fe4a3 100644
+--- a/packages/lib/server-only/email/resolve-email-transport.ts
++++ b/packages/lib/server-only/email/resolve-email-transport.ts
+@@ -2,6 +2,7 @@ import { buildTransport } from '@documenso/email/transports/build-transport';
+ import { prisma } from '@documenso/prisma';
+ import type { EmailTransport } from '@documenso/prisma/client';
+ import type { Transporter } from 'nodemailer';
++import { countMail } from '../../utils/key-measures';
+ import { logger } from '../../utils/logger';
+ import { decryptEmailTransportConfig } from './email-transport-config';
+ 
+@@ -26,7 +27,7 @@ export const resolveEmailTransport = async (emailTransportId: string): Promise<R
+ 
+   try {
+     const config = decryptEmailTransportConfig(row.config);
+-    const transporter = buildTransport(config);
++    const transporter = countMail(buildTransport(config));
+ 
+     return { row, transporter };
+   } catch (err) {
+diff --git a/packages/lib/server-only/telemetry/key-measures.ts b/packages/lib/server-only/telemetry/key-measures.ts
+new file mode 100644
+index 000000000..bf6727a3e
+--- /dev/null
++++ b/packages/lib/server-only/telemetry/key-measures.ts
+@@ -0,0 +1,30 @@
++import { prisma } from '@documenso/prisma';
++import { DocumentStatus, EnvelopeType, RecipientRole, SigningStatus } from '@prisma/client';
++import { DateTime } from 'luxon';
++
++import { gaugeMeasure } from '../../utils/key-measures';
++import { getCertificateExpiry } from '../cert/cert-status';
++
++/** TDPdf fork: registers the gauges, which are read once per export (60 s). See `utils/key-measures.ts`. */
++export const registerKeyMeasures = () => {
++  gaugeMeasure('documenso.documents.stuck', '{document}', countStuckDocuments);
++  gaugeMeasure('documenso.cert.not_after', 's', getCertificateExpiry);
++};
++
++/** Documents somebody has been asked to sign for more than 7 days and still can. */
++const countStuckDocuments = async () =>
++  await prisma.envelope.count({
++    where: {
++      type: EnvelopeType.DOCUMENT,
++      status: DocumentStatus.PENDING,
++      deletedAt: null,
++      recipients: {
++        some: {
++          signingStatus: SigningStatus.NOT_SIGNED,
++          role: { not: RecipientRole.CC },
++          sentAt: { lt: DateTime.now().minus({ days: 7 }).toJSDate() },
++          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
++        },
++      },
++    },
++  });
+diff --git a/packages/lib/utils/key-measures.test.ts b/packages/lib/utils/key-measures.test.ts
+new file mode 100644
+index 000000000..f86fd6ceb
+--- /dev/null
++++ b/packages/lib/utils/key-measures.test.ts
+@@ -0,0 +1,32 @@
++import { afterEach, describe, expect, it, vi } from 'vitest';
++
++import { countMail, countMeasure } from './key-measures';
++
++const state = globalThis as { __tdpdfKeyMeasures?: unknown };
++
++afterEach(() => {
++  state.__tdpdfKeyMeasures = undefined;
++});
++
++describe('countMail', () => {
++  it('counts sent and failed mail and passes both outcomes through', async () => {
++    const count = vi.fn();
++    state.__tdpdfKeyMeasures = { count };
++
++    const sendMail = vi.fn().mockResolvedValueOnce('info').mockRejectedValueOnce(new Error('refused'));
++    const transport = countMail({ sendMail });
++
++    await expect(transport.sendMail({ to: 'a@example.org' })).resolves.toBe('info');
++    await expect(transport.sendMail({ to: 'a@example.org' })).rejects.toThrow('refused');
++
++    expect(count.mock.calls).toEqual([
++      ['documenso.mail.sent', 'ok'],
++      ['documenso.mail.sent', 'error'],
++    ]);
++  });
++
++  it('does nothing without telemetry', async () => {
++    expect(() => countMeasure('documenso.documents.sent')).not.toThrow();
++    await expect(countMail({ sendMail: async () => 'info' }).sendMail()).resolves.toBe('info');
++  });
++});
+diff --git a/packages/lib/utils/key-measures.ts b/packages/lib/utils/key-measures.ts
+new file mode 100644
+index 000000000..03b4c1f50
+--- /dev/null
++++ b/packages/lib/utils/key-measures.ts
+@@ -0,0 +1,46 @@
++/**
++ * TDPdf fork: the key measures shown on the fleet dashboard.
++ *
++ * `docker/otel/register.mjs` publishes the recorder when telemetry is on. Without it these do nothing. Counts and times
++ * only: never pass a name, address, title or id.
++ */
++type KeyMeasures = {
++  count: (name: string, result?: 'ok' | 'error') => void;
++  gauge: (name: string, unit: string, read: () => Promise<number | null>) => void;
++};
++
++const recorder = () => (globalThis as { __tdpdfKeyMeasures?: KeyMeasures }).__tdpdfKeyMeasures;
++
++/** A measure must never break what it measures. */
++const quietly = (record: () => void) => {
++  try {
++    record();
++  } catch (err) {
++    console.error('Key measure not recorded', err);
++  }
++};
++
++export const countMeasure: KeyMeasures['count'] = (name, result) => quietly(() => recorder()?.count(name, result));
++
++export const gaugeMeasure: KeyMeasures['gauge'] = (name, unit, read) =>
++  quietly(() => recorder()?.gauge(name, unit, read));
++
++/** Counts every email a transport sends, and whether the mail server took it. */
++export const countMail = <T extends { sendMail: (...args: never[]) => unknown }>(transporter: T): T => {
++  const sendMail = transporter.sendMail.bind(transporter) as (...args: unknown[]) => unknown;
++
++  transporter.sendMail = (async (...args: unknown[]) => {
++    try {
++      const info = await sendMail(...args);
++      countMeasure('documenso.mail.sent', 'ok');
++
++      return info;
++    } catch (err) {
++      countMeasure('documenso.mail.sent', 'error');
++
++      throw err;
++    }
++  }) as unknown as T['sendMail'];
++
++  return transporter;
++};

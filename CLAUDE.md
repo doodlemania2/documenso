@@ -10,9 +10,10 @@ CI failure notices use the NTFY_URL secret. Tokens are never committed. Mattermo
 Source of truth: K3s docs/current-state.md "alerting moved from Mattermost to ntfy".
 
 Repo specifics:
-- The only telemetry this repo produces is the backup job's (service.name `doodlessd-backup`, via
-  `backup/lib-otlp.sh` -> oltp-relay -> SigNoz). The Documenso server itself emits none, so there is
-  no request-error or availability rule yet; do not add one that queries data that does not exist.
+- Two services send telemetry through oltp-relay to SigNoz: the backup job (service.name `doodlessd-backup`,
+  `backup/lib-otlp.sh`) and the Documenso server (service.name `documenso`, fork patches 0009 and 0013: traces,
+  logs and the `documenso.*` measures). Signing tokens are redacted before export (`docker/otel/redact.mjs`,
+  patch 0012). Do not add a rule that queries data that does not exist.
 - Rules: `scripts/signoz/alert_rules.py`. Apply: `scripts/signoz/apply_alert_rules.py` (`--check` runs
   every query against real data, `--apply` writes). It defaults to channel `ntfy-tdpdf` and exits
   loudly if that channel is missing. Tests: `python3 -m unittest discover -s tests/signoz -v`.

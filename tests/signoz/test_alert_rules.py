@@ -55,6 +55,18 @@ class RuleShape(unittest.TestCase):
             self.assertIn(f"count() >= {alert_rules.APP_MIN_REQUESTS}", by[n]["query"])
             self.assertIn("timestamp >= fromUnixTimestamp64Nano(", by[n]["query"])
 
+    def test_measure_rules(self):
+        by = {r["name"]: r for r in RULES}
+        mail = by["TDPdf App - Signing mail is failing"]["query"]
+        self.assertIn("t.result = 'error'", mail)
+        self.assertIn("lagInFrame", mail)  # a restart resets the counter
+        # Silence must produce a row, or the rule about silence stays silent.
+        self.assertIn("UNION ALL", by["TDPdf App - No measures from the server for 2 hours"]["query"])
+
+    def test_runbooks_name_the_real_container(self):
+        for r in RULES:
+            self.assertNotIn("documenso-documenso-1", r["description"], r["name"])
+
     def test_description_carries_a_runbook(self):
         for r in RULES:
             self.assertIn("Runbook", r["description"], r["name"])

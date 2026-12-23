@@ -1,11 +1,9 @@
 """SigNoz alert rules for the TDPdf signing server (Documenso on doodlessd).
 
-Everything here is written against what the host actually sends. As of 2026-10-16
-that is ONLY the backup job (service.name = ``doodlessd-backup``, emitted by
-backup/lib-otlp.sh through the oltp-relay). The Documenso server itself sends no
-telemetry to SigNoz, so there is nothing to alert on for request errors or
-availability yet; see "Gaps" in the PR notes / README rather than a rule that can
-never fire.
+Everything here is written against what the host actually sends: the backup job
+(service.name = ``doodlessd-backup``, backup/lib-otlp.sh) and the signing server
+itself (service.name = ``documenso``, fork patches 0009 and 0013), both through the
+oltp-relay.
 
 Contract details inherited from the sibling repos (oltp-relay, stfoa-function):
 
@@ -104,6 +102,22 @@ FROM (
 )
 GROUP BY ts""",
     }
+
+
+#: Counted by the server (fork patch 0013), label ``result`` = ok | error. Cumulative, starts at 0
+#: and starts again at every restart, so the query adds up the steps and never compares max with min.
+MAIL_METRIC = "documenso.mail.sent"
+#: Exported every minute while the server runs, whatever the traffic.
+ALIVE_METRIC = "documenso.documents.stuck"
+#: The relay stores and forwards, so a short SigNoz outage arrives late and must not page.
+MEASURES_MAX_MINUTES = 120
+
+
+def _app_series(metric):
+    return f"""SELECT DISTINCT fingerprint, JSONExtractString(labels, 'result') AS result
+    FROM signoz_metrics.time_series_v4
+    WHERE metric_name = '{metric}'
+      AND JSONExtractString(labels, 'service.name') = '{APP_SERVICE}'"""
 
 
 RULES = [
@@ -214,7 +228,7 @@ GROUP BY ts""",
             "Ratio of server spans (kind 2) that errored or answered 5xx, in percent, when there "
             f"were at least {APP_MIN_REQUESTS} requests in the window (below that it reports 0 so a "
             "quiet night cannot page). Health checks are not traced. Runbook, on doodlessd: "
-            "`docker logs --tail 100 documenso-documenso-1` (the same lines are in SigNoz logs under "
+            "`docker logs --tail 100 documenso-app` (the same lines are in SigNoz logs under "
             "service.name = documenso), then `curl -fsS https://sign.tdpdf.com/api/health`. If a "
             "deploy just ran, `deploy/doodlessd/deploy.sh` has already tried to roll back; check "
             "that it did."
@@ -240,7 +254,7 @@ GROUP BY ts""",
             "p95 duration of server spans (kind 2) in seconds, reported only with at least "
             f"{APP_MIN_REQUESTS} requests in the window. Signing and PDF sealing are the slow "
             "paths, so look there first. Runbook, on doodlessd: `docker stats --no-stream`, "
-            "`docker logs --tail 100 documenso-documenso-1`, and the Azure Key Vault signing "
+            "`docker logs --tail 100 documenso-app`, and the Azure Key Vault signing "
             "calls in fork/README.md (a slow Key Vault makes every seal slow)."
         ),
         "query": f"""SELECT {TS},
@@ -249,6 +263,68 @@ FROM signoz_traces.distributed_signoz_index_v3
 WHERE timestamp >= fromUnixTimestamp64Nano({{{{.start_timestamp_nano}}}}) AND timestamp <= fromUnixTimestamp64Nano({{{{.end_timestamp_nano}}}})
   AND resource_string_service$$name = '{APP_SERVICE}'
   AND kind = 2
+GROUP BY ts""",
+    },
+    {
+        "name": "TDPdf App - Signing mail is failing",
+        "severity": "critical",
+        "alert_type": "METRIC_BASED_ALERT",
+        "target": 0,
+        "eval_window": "1h0m0s",
+        "frequency": "5m0s",
+        "intent": "sign.tdpdf.com failed to send at least one email in the last hour",
+        "description": (
+            "Value = mails the server could not hand to the mail service in the last hour. A signer who "
+            "gets no mail never learns there is a document, and the sender sees nothing wrong. Runbook, "
+            "on doodlessd: `docker logs --since 1h documenso-app 2>&1 | grep -i -E 'mail|smtp'`, then "
+            "check the NEXT_PRIVATE_SMTP_* settings and the mail service's status. Resend the document "
+            "from its page once mail works again."
+        ),
+        "query": f"""SELECT {TS},
+       toInt64(sum(step)) AS value
+FROM (
+  SELECT s.unix_milli AS unix_milli,
+         if(s.value >= lagInFrame(s.value, 1, s.value) OVER w,
+            s.value - lagInFrame(s.value, 1, s.value) OVER w, s.value) AS step
+  FROM signoz_metrics.distributed_samples_v4 AS s
+  INNER JOIN (
+    {_app_series(MAIL_METRIC)}
+  ) AS t ON s.fingerprint = t.fingerprint
+  WHERE s.metric_name = '{MAIL_METRIC}' AND t.result = 'error'
+    AND s.unix_milli >= (toUnixTimestamp(now()) - 3600) * 1000
+  WINDOW w AS (PARTITION BY s.fingerprint ORDER BY s.unix_milli ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+)
+GROUP BY ts""",
+    },
+    {
+        "name": "TDPdf App - No measures from the server for 2 hours",
+        "severity": "warning",
+        "alert_type": "METRIC_BASED_ALERT",
+        "target": MEASURES_MAX_MINUTES,
+        "eval_window": "1h0m0s",
+        "frequency": "15m0s",
+        "intent": "sign.tdpdf.com has sent no measures for over 2 hours",
+        "description": (
+            "Value = minutes since the last measure (9999 = none in a day). The other app rules read 0 "
+            "when nothing arrives, so this one covers silence. Runbook: "
+            "`curl -fsS https://sign.tdpdf.com/api/health`. If that fails the server is down: on doodlessd, "
+            "`docker ps -a --filter name=documenso-app`. If it is healthy the telemetry path is broken: "
+            "`docker logs documenso-app 2>&1 | grep -i opentelemetry`, then check the relay."
+        ),
+        "query": f"""SELECT {TS},
+       toInt64(if(countIf(m = 1) = 0, {NEVER_HOURS},
+                  (toUnixTimestamp(now()) - maxIf(unix_milli, m = 1) / 1000) / 60)) AS value
+FROM (
+  SELECT s.unix_milli AS unix_milli, 1 AS m
+  FROM signoz_metrics.distributed_samples_v4 AS s
+  INNER JOIN (
+    {_app_series(ALIVE_METRIC)}
+  ) AS t ON s.fingerprint = t.fingerprint
+  WHERE s.metric_name = '{ALIVE_METRIC}'
+    AND s.unix_milli >= (toUnixTimestamp(now()) - 86400) * 1000
+  UNION ALL
+  SELECT 0 AS unix_milli, 0 AS m
+)
 GROUP BY ts""",
     },
 ]

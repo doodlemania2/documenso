@@ -35,10 +35,11 @@ _otlp_post() {
   # --max-time so a hung relay cannot stall the run; || true so a non-zero
   # curl exit never propagates. Output discarded: the relay's answer is not
   # actionable here and would only pollute the journal.
+  # The key goes in through a pipe: as an argument, every user on the host could read it in `ps`.
   curl -sS --max-time 10 \
     -X POST "${OTLP_ENDPOINT%/}${path}" \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer ${OTLP_API_KEY}" \
+    -H @<(printf 'Authorization: Bearer %s\n' "$OTLP_API_KEY") \
     --data-binary "$payload" >/dev/null 2>&1 || true
 }
 

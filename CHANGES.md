@@ -125,7 +125,28 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
   (team-deletion and field-meta validation fixes, the API v1 recipients fix, pagination tie-breaker, cancelled
   documents hidden from the inbox, dependency upgrades). Reverting grouped fields (#3581) also drops hardening that
   upstream bundled into it: `lockEnvelope` and in-transaction re-validation when creating or updating envelope
-  fields, `assertFieldIdsUnique`, and the embed-edit recipient id pass-through. Production runs v2.22.0 without
-  them today, so this is parity, not a regression.
+  fields, `assertFieldIdsUnique`, and the embed-edit recipient id pass-through. (Patch 0012 puts the locks and the
+  checks made under them back.)
 - **CI trust guard** (`.forgejo/workflows/ci.yml`, TDP-1066): the five required checks each gain a sandbox twin on
   `tdp-sandbox` for fork and AGit pull requests; `notify-failure` stays trusted-only.
+
+## 2026-12-23 — security pass over the fork (TDP-1394)
+
+- **Security fixes** (`fork/patches/0012-security-pass.patch`). Image tag `v2.23.1-tdp.2`. No database migration.
+  - *Telemetry*: signing, reset, invite and file links carry their secret in the URL. The OpenTelemetry sidecar now replaces it
+    with `:redacted` in every span and console log before export (`docker/otel/redact.mjs`).
+  - *Pending documents*: the sender could drop a recipient who had already signed, or their fields, by leaving them out of an
+    update. That is refused again, and signing, rejecting, completing and editing take one lock per envelope, so a document
+    cannot be both rejected and completed and a field cannot move after its signer has signed, and re-sending cannot set
+    a completed document back to pending. Upstream has these; patch 0000
+    had removed them.
+  - *Who may sign*: a passkey, authenticator or password must belong to the recipient, not just to whoever is signed in. A
+    document that needs an account to open now needs it to fill in, complete or reject as well. Being signed in no longer
+    replaces a required 2FA code, and codes are limited to 5 tries per recipient in 15 minutes.
+  - *Webhooks*: the address that is checked is the address that is used (DNS rebinding), a failed or slow DNS answer refuses the
+    call, tailnet addresses count as private, and at most 64 KB of an answer is read, for at most 10 s.
+  - *Client address*: taken from `CF-Connecting-IP`. The first `X-Forwarded-For` entry, used before, is whatever the client typed;
+    it fed the rate limits and the audit trail.
+- **Key measures** (`fork/patches/0013-key-measures.patch`): `documenso.documents.sent`, `.signed`, `.stuck`, `documenso.mail.sent`
+  and `documenso.cert.not_after`, sent through the sidecar. Counts and times only.
+- **Backup**: the telemetry key no longer appears in the process list while `backup/lib-otlp.sh` runs `curl`.

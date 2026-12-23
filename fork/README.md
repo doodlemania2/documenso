@@ -42,7 +42,7 @@ Applied before everything else. Reverts the seven upstream commits for external 
 the admin overhaul (#3447, #3636, #3637, #3640), grouped fields (#3581) and the typography and woff2 webfonts
 change (#3103), so v2.23.1 behaves like v2.22.0 for those, and adopts the rest of 2.23. Regenerate it by
 cloning the tag, `git revert` the commits newest first (resolve the two conflicts by dropping upstream's
-embed `version-mismatch` guard and its test), then `git diff --binary v2.23.1 HEAD`. Patches 0001-0011 are
+embed `version-mismatch` guard and its test), then `git diff --binary v2.23.1 HEAD`. Patches 0001-0013 are
 generated on top of the result.
 
 ### 0001 — Azure Key Vault signing transport (`azure-kv`)
@@ -192,6 +192,28 @@ public pages. Both tags carry the
 per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare tag would be blocked.
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
+
+### 0013 — key measures
+
+- `docker/otel/register.mjs` publishes `globalThis.__tdpdfKeyMeasures`; `packages/lib/utils/key-measures.ts` is the app's side and does
+  nothing without it. Names are the fleet contract: do not rename them. Counters start at 0; gauges are read once per export (60 s).
+- Counted at: `send-document.ts` (leaves DRAFT), `seal-document.handler.ts` (completed, not rejected or re-sealed), and around
+  every mail transport. `server-only/telemetry/key-measures.ts` holds the two gauges.
+
+### 0012 — security pass
+
+- `docker/otel/redact.mjs` + test: a new route that carries a secret in its path belongs in the `AFTER` list. Anything long that is
+  not plain lower-case words is hidden anyway.
+- `lock-envelope.ts` and `lock-field-for-signing.ts` are upstream v2.23.1 verbatim. `lock-envelope-for-authoring.ts` is ours: call
+  it first in every transaction where the sender changes recipients or fields. Drop ours when patch 0000 goes.
+- `assert-recipient-has-access.ts` is ours (upstream checks access only when the page loads), and so is the
+  recipient-owns-the-authenticator check in `is-recipient-authorized.ts`.
+- `send-webhook-request.ts` is ours and replaces `fetch` for webhooks; `read-webhook-response-body.ts` is upstream's.
+- `get-ip-address.ts` trusts `CF-Connecting-IP`. That is only safe while Cloudflare is the sole way in.
+- `signing-races.test.ts` needs a throwaway migrated Postgres: `RUN_DATABASE_TESTS=1 NEXT_PRIVATE_DATABASE_URL=… npx vitest run
+  envelope/signing-races --root packages/lib`. Without it the file is skipped, which proves nothing.
+- Known gap: the AES/QES branch of `completeDocumentWithToken` still skips the 2FA code. It is unreachable here, because the
+  signing transport is `azure-kv` and that branch needs a CSC provider.
 
 ### 0011 — wordmark and share images read "TDPdf Sign"
 

@@ -1,0 +1,2551 @@
+diff --git a/apps/remix/app/components/general/document-signing/access-auth-2fa-form.tsx b/apps/remix/app/components/general/document-signing/access-auth-2fa-form.tsx
+index 4bdd5afdd..f723b6ba7 100644
+--- a/apps/remix/app/components/general/document-signing/access-auth-2fa-form.tsx
++++ b/apps/remix/app/components/general/document-signing/access-auth-2fa-form.tsx
+@@ -34,10 +34,12 @@ export type AccessAuth2FAFormProps = {
+ };
+ 
+ export const AccessAuth2FAForm = ({ onSubmit, token, error }: AccessAuth2FAFormProps) => {
+-  const { user } = useRequiredDocumentSigningAuthContext();
++  const { user, recipient } = useRequiredDocumentSigningAuthContext();
+ 
+   // Email is always available, so without an authenticator there is no method to choose.
+-  const hasAuthenticatorEnabled = user?.twoFactorEnabled === true;
++  // The server only accepts the recipient's own authenticator, so do not offer another account's.
++  const hasAuthenticatorEnabled =
++    user?.twoFactorEnabled === true && user.email.toLowerCase() === recipient.email.trim().toLowerCase();
+ 
+   const [step, setStep] = useState<FormStep>(hasAuthenticatorEnabled ? 'method-selection' : 'code-input');
+   const [selectedMethod, setSelectedMethod] = useState<TwoFactorMethod | null>(
+diff --git a/apps/remix/app/utils/toast-error-messages.ts b/apps/remix/app/utils/toast-error-messages.ts
+index 0e4c166fc..4127006f3 100644
+--- a/apps/remix/app/utils/toast-error-messages.ts
++++ b/apps/remix/app/utils/toast-error-messages.ts
+@@ -82,6 +82,10 @@ export const getSigningCompletionErrorMessage = (code: string): ToastMessageDesc
+       title: msg`It's not your turn to sign yet`,
+       description: msg`This document is signed in a set order and other recipients must sign before you. You will receive an email when it is your turn.`,
+     }))
++    .with(AppErrorCode.TOO_MANY_REQUESTS, () => ({
++      title: msg`Too many attempts`,
++      description: msg`Too many codes were tried for this document. Please wait 15 minutes and try again.`,
++    }))
+     .with(AppErrorCode.RECIPIENT_EXPIRED, () => ({
+       title: msg`Signing link expired`,
+       description: msg`Your signing link has expired. Please contact the sender to request a new one.`,
+diff --git a/docker/otel/redact.mjs b/docker/otel/redact.mjs
+new file mode 100644
+index 000000000..9c6546938
+--- /dev/null
++++ b/docker/otel/redact.mjs
+@@ -0,0 +1,84 @@
++// TDPdf fork: signing links, reset links and invites carry their secret in the URL path, and tRPC GETs carry it in the
++// query. Whoever holds one can sign as that recipient, so none may reach the telemetry store.
++//
++// Works on the finished span, just before export, so every URL attribute is covered whichever hook set it.
++const AFTER = new Set(['sign', 'd', 'token', 'report', 'reset-password', 'verify-email', 'email', 'invite', 'decline',
++  'confirmation', 'share', 'direct', 'qr']);
++const PLAIN_WORDS = /^[a-z]+(?:[-_.][a-z]+)*$/;
++// Long and not made of plain lower-case words: a token or an id, on a route this list does not know yet.
++const looksSecret = (s) => s.length >= 12 && !PLAIN_WORDS.test(s);
++
++export const redactPath = (path) => {
++  if (path.startsWith('/assets/') || path.startsWith('/translations/')) return path;
++  const parts = path.split('/');
++  return parts
++    .map((s, i) => (s && ((i > 0 && AFTER.has(parts[i - 1])) || looksSecret(s)) ? ':redacted' : s))
++    .join('/');
++};
++
++/** Keeps the parameter names, drops every value. */
++export const redactQuery = (query) =>
++  query
++    .split('&')
++    .map((pair) => (pair.includes('=') ? `${pair.slice(0, pair.indexOf('='))}=:redacted` : pair))
++    .join('&');
++
++const redactTarget = (target) => {
++  const at = target.indexOf('?');
++  return at < 0 ? redactPath(target) : `${redactPath(target.slice(0, at))}?${redactQuery(target.slice(at + 1))}`;
++};
++
++const redactUrl = (value) => {
++  const m = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)([^#]*)/i.exec(value);
++  return m ? `${m[1].replace(/\/\/[^/@]*@/, '//')}${redactTarget(m[2])}` : redactTarget(value);
++};
++
++const RULES = {
++  'url.path': redactPath,
++  'url.query': redactQuery,
++  'http.target': redactTarget,
++  'url.full': redactUrl,
++  'http.url': redactUrl,
++};
++
++export const redactSpan = (span) => {
++  for (const [key, redact] of Object.entries(RULES)) {
++    if (typeof span.attributes[key] === 'string') span.attributes[key] = redact(span.attributes[key]);
++  }
++  return span;
++};
++
++const SECRET_IN_TEXT = new RegExp(`(/(?:${[...AFTER].join('|')})/)[^\\s/?#"'<>\\\\]{12,}`, 'g');
++
++// `token=…`, `input=…`, `"token":"…"` and `token: '…'`.
++const SECRET_BY_NAME = /((?:token|input)(?:=|\\?["']?\s*:\s*\\?["']))[^\s&"'\\]{8,}/gi;
++
++/** For log text: hides what follows a route that carries a secret, wherever it appears in the line. */
++export const redactText = (text) =>
++  text
++    .split('\n')
++    .map((line) =>
++      // A stack frame names our own files, not a URL somebody opened.
++      /^\s*at /.test(line)
++        ? line
++        : line.replace(SECRET_IN_TEXT, '$1:redacted').replace(SECRET_BY_NAME, '$1:redacted'),
++    )
++    .join('\n');
++
++/** Wraps a span exporter. A span that cannot be redacted is dropped, never sent as it is. */
++export const redacting = (exporter) => ({
++  export: (spans, done) =>
++    exporter.export(
++      spans.filter((span) => {
++        try {
++          redactSpan(span);
++          return true;
++        } catch {
++          return false;
++        }
++      }),
++      done,
++    ),
++  forceFlush: () => exporter.forceFlush?.() ?? Promise.resolve(),
++  shutdown: () => exporter.shutdown(),
++});
+diff --git a/docker/otel/redact.test.mjs b/docker/otel/redact.test.mjs
+new file mode 100644
+index 000000000..296bc2a76
+--- /dev/null
++++ b/docker/otel/redact.test.mjs
+@@ -0,0 +1,40 @@
++// node --test docker/otel/redact.test.mjs
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { redactPath, redactSpan, redactText } from './redact.mjs';
++
++const T = 'V1StGXR8_Z5jdHi6B-myT';
++
++test('every route that carries a secret in its path', () => {
++  for (const p of [`/sign/${T}`, `/sign/${T}/complete`, `/sign/${T}.data`, `/d/${T}`, `/report/${T}`, `/reset-password/${T}`,
++    `/verify-email/${T}`, `/team/verify/email/${T}`, `/organisation/invite/${T}`, `/organisation/decline/${T}`,
++    `/organisation/sso/confirmation/${T}`, `/embed/sign/${T}`, `/embed/direct/${T}`, `/embed/v1/new-route/${T}`,
++    `/api/files/token/${T}/envelopeItem/envelope_item_abc/download`, '/sign/short', '/share/abc'])
++    assert.doesNotMatch(redactPath(p), /V1St|short$|abc$/, p);
++});
++
++test('ordinary paths stay readable', () => {
++  for (const p of ['/', '/signin', '/api/health', '/settings/security/activity', '/forgot-password', '/connect/tdpdf',
++    '/api/auth/email-password/authorize', '/assets/entry.client-Bx81kQ2z.js', '/translations/en/web.js'])
++    assert.equal(redactPath(p), p);
++});
++
++test('queries and full urls', () => {
++  const { attributes } = redactSpan({ attributes: {
++    'url.path': `/sign/${T}`, 'url.query': `input=${T}&batch=1`, 'http.target': `/x?code=${T}`,
++    'url.full': `https://user:pw@host.example/sign/${T}?sig=${T}`, 'http.request.method': 'GET' } });
++  assert.deepEqual(attributes, { 'url.path': '/sign/:redacted', 'url.query': 'input=:redacted&batch=:redacted',
++    'http.target': '/x?code=:redacted', 'url.full': 'https://host.example/sign/:redacted?sig=:redacted', 'http.request.method': 'GET' });
++});
++
++test('log text', () => {
++  assert.equal(redactText(`GET https://host.example/sign/${T}?x=1 failed, see "/d/${T}"`),
++    'GET https://host.example/sign/:redacted?x=1 failed, see "/d/:redacted"');
++  assert.equal(redactText('at /app/node_modules/token/index.js:1'), 'at /app/node_modules/token/index.js:1');
++  assert.equal(redactText(`Error /sign/${T}\n    at f (/app/packages/email/template-components/x.js:1)`),
++    'Error /sign/:redacted\n    at f (/app/packages/email/template-components/x.js:1)');
++  assert.equal(redactText(`?token=${T}&a=1 {"token":"${T}"} token: '${T}'`),
++    `?token=:redacted&a=1 {"token":":redacted"} token: ':redacted'`);
++  assert.equal(redactText('Invalid token: expired'), 'Invalid token: expired');
++  assert.equal(redactText(`access_token=${T} recipientToken: "${T}"`), 'access_token=:redacted recipientToken: ":redacted"');
++});
+diff --git a/docker/otel/register.mjs b/docker/otel/register.mjs
+index 8871117ea..e7883938f 100644
+--- a/docker/otel/register.mjs
++++ b/docker/otel/register.mjs
+@@ -21,6 +21,7 @@ try {
+   const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics');
+   const { BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs');
+   const { logs, SeverityNumber } = await import('@opentelemetry/api');
++  const { redacting, redactText } = await import('./redact.mjs');
+ 
+   process.env.OTEL_SERVICE_NAME ??= 'documenso';
+   process.env.OTEL_EXPORTER_OTLP_PROTOCOL ??= 'http/protobuf';
+@@ -31,7 +32,7 @@ try {
+   }
+ 
+   const sdk = new NodeSDK({
+-    traceExporter: new OTLPTraceExporter(),
++    traceExporter: redacting(new OTLPTraceExporter()),
+     metricReader: new PeriodicExportingMetricReader({
+       exporter: new OTLPMetricExporter(),
+       exportIntervalMillis: 60_000,
+@@ -62,7 +63,9 @@ try {
+         logger.emit({
+           severityNumber,
+           severityText,
+-          body: args.map((a) => (typeof a === 'string' ? a : a instanceof Error ? (a.stack ?? a.message) : JSON.stringify(a))).join(' '),
++          body: redactText(
++            args.map((a) => (typeof a === 'string' ? a : a instanceof Error ? (a.stack ?? a.message) : JSON.stringify(a))).join(' '),
++          ),
+         });
+       } catch {
+         // never let telemetry break the app
+diff --git a/packages/api/v1/implementation.ts b/packages/api/v1/implementation.ts
+index 50e785312..46efa1bf5 100644
+--- a/packages/api/v1/implementation.ts
++++ b/packages/api/v1/implementation.ts
+@@ -15,6 +15,7 @@ import { createDocumentData } from '@documenso/lib/server-only/document-data/cre
+ import { updateDocumentMeta } from '@documenso/lib/server-only/document-meta/upsert-document-meta';
+ import { createEnvelope } from '@documenso/lib/server-only/envelope/create-envelope';
+ import { getEnvelopeById, getEnvelopeWhereInput } from '@documenso/lib/server-only/envelope/get-envelope-by-id';
++import { lockEnvelope } from '@documenso/lib/server-only/envelope/lock-envelope';
+ import { deleteDocumentField } from '@documenso/lib/server-only/field/delete-document-field';
+ import { updateEnvelopeFields } from '@documenso/lib/server-only/field/update-envelope-fields';
+ import { insertFormValuesInPdf } from '@documenso/lib/server-only/pdf/insert-form-values-in-pdf';
+@@ -43,7 +44,6 @@ import { isDocumentCompleted } from '@documenso/lib/utils/document';
+ import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
+ import { mapSecondaryIdToDocumentId, mapSecondaryIdToTemplateId } from '@documenso/lib/utils/envelope';
+ import { prisma } from '@documenso/prisma';
+-
+ import { ApiContractV1 } from './contract';
+ import { authenticatedMiddleware } from './middleware/authenticated';
+ 
+@@ -1354,6 +1354,8 @@ export const ApiContractV1Implementation = tsr.router(ApiContractV1, {
+ 
+     try {
+       const createdFields = await prisma.$transaction(async (tx) => {
++        await lockEnvelope(tx, envelope.id);
++
+         return Promise.all(
+           fields.map(async (fieldData) => {
+             const { recipientId, type, pageNumber, pageWidth, pageHeight, pageX, pageY, fieldMeta } = fieldData;
+diff --git a/packages/lib/server-only/document/assert-recipient-has-access.ts b/packages/lib/server-only/document/assert-recipient-has-access.ts
+new file mode 100644
+index 000000000..af7725b37
+--- /dev/null
++++ b/packages/lib/server-only/document/assert-recipient-has-access.ts
+@@ -0,0 +1,29 @@
++import type { Envelope, Recipient } from '@prisma/client';
++
++import { AppError, AppErrorCode } from '../../errors/app-error';
++import { isRecipientAuthorized } from './is-recipient-authorized';
++
++type AssertRecipientHasAccessOptions = {
++  envelope: Pick<Envelope, 'authOptions'>;
++  recipient: Pick<Recipient, 'authOptions' | 'email' | 'envelopeId'>;
++  userId?: number;
++};
++
++/**
++ * TDPdf fork: refuses anyone but the recipient's own account when the document requires an account to open it.
++ * A required 2FA code is checked at completion instead.
++ */
++export const assertRecipientHasAccess = async ({ envelope, recipient, userId }: AssertRecipientHasAccessOptions) => {
++  const hasAccess = await isRecipientAuthorized({
++    type: 'ACCESS',
++    documentAuthOptions: envelope.authOptions,
++    recipient,
++    userId,
++  });
++
++  if (!hasAccess) {
++    throw new AppError(AppErrorCode.UNAUTHORIZED, {
++      message: 'Invalid access values',
++    });
++  }
++};
+diff --git a/packages/lib/server-only/document/complete-document-with-token.ts b/packages/lib/server-only/document/complete-document-with-token.ts
+index 9cbd13ec8..790dbc207 100644
+--- a/packages/lib/server-only/document/complete-document-with-token.ts
++++ b/packages/lib/server-only/document/complete-document-with-token.ts
+@@ -16,7 +16,6 @@ import {
+   WebhookTriggerEvents,
+ } from '@prisma/client';
+ import { DateTime } from 'luxon';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { jobs } from '../../jobs/client';
+ import type { TRecipientAccessAuth } from '../../types/document-auth';
+@@ -28,11 +27,24 @@ import type { EnvelopeIdOptions } from '../../utils/envelope';
+ import { mapSecondaryIdToDocumentId, unsafeBuildEnvelopeIdQuery } from '../../utils/envelope';
+ import { getRecipientsInActiveSigningStep, isRecipientTurnBySigningOrder } from '../../utils/recipient-groups';
+ import { assertRecipientNotExpired, isRecipientBefore } from '../../utils/recipients';
++import { lockEnvelope } from '../envelope/lock-envelope';
++import { assertRateLimit } from '../rate-limit/rate-limit-middleware';
++import { verifyAccess2FACodeRateLimit } from '../rate-limit/rate-limits';
+ import { getIsRecipientsTurnToSign } from '../recipient/get-is-recipient-turn';
+ import { assertSenderNotDisabled } from '../user/assert-user-not-disabled';
+ import { triggerWebhook } from '../webhooks/trigger/trigger-webhook';
++import { assertRecipientHasAccess } from './assert-recipient-has-access';
+ import { isRecipientAuthorized } from './is-recipient-authorized';
+ 
++const envelopeStatusErrorCode: Record<DocumentStatus, AppErrorCode> = {
++  [DocumentStatus.DRAFT]: AppErrorCode.ENVELOPE_DRAFT,
++  [DocumentStatus.COMPLETED]: AppErrorCode.ENVELOPE_COMPLETED,
++  [DocumentStatus.REJECTED]: AppErrorCode.ENVELOPE_REJECTED,
++  [DocumentStatus.CANCELLED]: AppErrorCode.ENVELOPE_CANCELLED,
++  // Unreachable: guarded by the status check above.
++  [DocumentStatus.PENDING]: AppErrorCode.INVALID_REQUEST,
++};
++
+ export type CompleteDocumentWithTokenOptions = {
+   token: string;
+   id: EnvelopeIdOptions;
+@@ -116,15 +128,6 @@ export const completeDocumentWithToken = async ({
+   }
+ 
+   if (envelope.status !== DocumentStatus.PENDING) {
+-    const envelopeStatusErrorCode: Record<DocumentStatus, AppErrorCode> = {
+-      [DocumentStatus.DRAFT]: AppErrorCode.ENVELOPE_DRAFT,
+-      [DocumentStatus.COMPLETED]: AppErrorCode.ENVELOPE_COMPLETED,
+-      [DocumentStatus.REJECTED]: AppErrorCode.ENVELOPE_REJECTED,
+-      [DocumentStatus.CANCELLED]: AppErrorCode.ENVELOPE_CANCELLED,
+-      // Unreachable: guarded by the status check above.
+-      [DocumentStatus.PENDING]: AppErrorCode.INVALID_REQUEST,
+-    };
+-
+     throw new AppError(envelopeStatusErrorCode[envelope.status], {
+       message: `Document ${envelope.id} must be pending to be completed, found ${envelope.status}`,
+       statusCode: 400,
+@@ -153,6 +156,9 @@ export const completeDocumentWithToken = async ({
+     }
+   }
+ 
++  // TDPdf fork: the signing page checks access when it loads; the action has to check it too.
++  await assertRecipientHasAccess({ envelope, recipient, userId });
++
+   // Check ACCESS AUTH 2FA validation during document completion
+   const { derivedRecipientAccessAuth } = extractDocumentAuthMethods({
+     documentAuth: envelope.authOptions,
+@@ -172,6 +178,13 @@ export const completeDocumentWithToken = async ({
+       });
+     }
+ 
++    assertRateLimit(
++      await verifyAccess2FACodeRateLimit.check({
++        ip: requestMetadata?.ipAddress ?? 'unknown',
++        identifier: String(recipient.id),
++      }),
++    );
++
+     const isValid = await isRecipientAuthorized({
+       type: 'ACCESS_2FA',
+       documentAuthOptions: envelope.authOptions,
+@@ -211,114 +224,151 @@ export const completeDocumentWithToken = async ({
+     });
+   }
+ 
+-  let fields = await prisma.field.findMany({
+-    where: {
+-      envelopeId: envelope.id,
+-      recipientId: recipient.id,
+-    },
+-  });
+-
+-  // This should be scoped to the current recipient.
+-  const uninsertedDateFields = fields.filter((field) => field.type === FieldType.DATE && !field.inserted);
+-
+-  let recipientName = recipient.name;
+-  let recipientEmail = recipient.email;
++  const { recipientName, recipientEmail } = await prisma.$transaction(async (tx) => {
++    // Signing a field, rejecting and authoring take the same lock, so nothing can change between the checks below and
++    // the recipient being marked as signed.
++    const lockedEnvelope = await lockEnvelope(tx, envelope.id);
+ 
+-  // Only trim the name if it's been derived.
+-  if (!recipientName) {
+-    recipientName = (
+-      recipientOverride?.name ||
+-      fields.find((field) => field.type === FieldType.NAME)?.customText ||
+-      ''
+-    ).trim();
+-  }
++    const lockedRecipient = await tx.recipient.findFirst({
++      where: { id: recipient.id, envelopeId: envelope.id },
++    });
+ 
+-  // Only trim the email if it's been derived.
+-  if (!recipient.email) {
+-    recipientEmail = (
+-      recipientOverride?.email ||
+-      fields.find((field) => field.type === FieldType.EMAIL)?.customText ||
+-      ''
+-    )
+-      .trim()
+-      .toLowerCase();
+-  }
++    if (!lockedRecipient) {
++      throw new AppError(AppErrorCode.NOT_FOUND, {
++        message: `Document ${envelope.id} has no recipient with the provided token`,
++        statusCode: 404,
++      });
++    }
+ 
+-  if (!recipientEmail) {
+-    throw new AppError(AppErrorCode.INVALID_BODY, {
+-      message: 'Recipient email is required',
+-    });
+-  }
++    // First, like the check above: a duplicate request may arrive after the document was completed and sealed.
++    if (lockedRecipient.signingStatus === SigningStatus.SIGNED) {
++      throw new AppError(AppErrorCode.RECIPIENT_ALREADY_SIGNED, {
++        message: `Recipient ${recipient.id} has already signed`,
++        statusCode: 400,
++      });
++    }
+ 
+-  // Auto-insert all un-inserted date fields for V2 envelopes at completion time.
+-  if (envelope.internalVersion === 2 && uninsertedDateFields.length > 0) {
+-    const formattedDate = DateTime.now()
+-      .setZone(envelope.documentMeta?.timezone ?? DEFAULT_DOCUMENT_TIME_ZONE)
+-      .toFormat(envelope.documentMeta?.dateFormat ?? DEFAULT_DOCUMENT_DATE_FORMAT);
++    if (lockedEnvelope.status !== DocumentStatus.PENDING) {
++      throw new AppError(envelopeStatusErrorCode[lockedEnvelope.status], {
++        message: `Document ${envelope.id} must be pending to be completed, found ${lockedEnvelope.status}`,
++        statusCode: 400,
++      });
++    }
+ 
+-    const newDateFieldValues = {
+-      customText: formattedDate,
+-      inserted: true,
+-    };
++    if (lockedRecipient.signingStatus === SigningStatus.REJECTED) {
++      throw new AppError(AppErrorCode.ENVELOPE_REJECTED, {
++        message: 'Recipient has already rejected the document',
++        statusCode: 400,
++      });
++    }
+ 
+-    await prisma.field.updateMany({
++    let fields = await tx.field.findMany({
+       where: {
+-        id: {
+-          in: uninsertedDateFields.map((field) => field.id),
+-        },
+-      },
+-      data: {
+-        ...newDateFieldValues,
++        envelopeId: envelope.id,
++        recipientId: recipient.id,
+       },
+     });
+ 
+-    // Create audit log entries for each auto-inserted date field.
+-    await prisma.documentAuditLog.createMany({
+-      data: uninsertedDateFields.map((field) =>
+-        createDocumentAuditLogData({
+-          type: DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_FIELD_INSERTED,
+-          envelopeId: envelope.id,
+-          user: {
+-            email: recipientEmail,
+-            name: recipientName,
++    // This should be scoped to the current recipient.
++    const uninsertedDateFields = fields.filter((field) => field.type === FieldType.DATE && !field.inserted);
++
++    let recipientName = lockedRecipient.name;
++    let recipientEmail = lockedRecipient.email;
++
++    // Only trim the name if it's been derived.
++    if (!recipientName) {
++      recipientName = (
++        recipientOverride?.name ||
++        fields.find((field) => field.type === FieldType.NAME)?.customText ||
++        ''
++      ).trim();
++    }
++
++    // Only trim the email if it's been derived.
++    if (!lockedRecipient.email) {
++      recipientEmail = (
++        recipientOverride?.email ||
++        fields.find((field) => field.type === FieldType.EMAIL)?.customText ||
++        ''
++      )
++        .trim()
++        .toLowerCase();
++    }
++
++    if (!recipientEmail) {
++      throw new AppError(AppErrorCode.INVALID_BODY, {
++        message: 'Recipient email is required',
++      });
++    }
++
++    // Auto-insert all un-inserted date fields for V2 envelopes at completion time.
++    if (envelope.internalVersion === 2 && uninsertedDateFields.length > 0) {
++      const formattedDate = DateTime.now()
++        .setZone(envelope.documentMeta?.timezone ?? DEFAULT_DOCUMENT_TIME_ZONE)
++        .toFormat(envelope.documentMeta?.dateFormat ?? DEFAULT_DOCUMENT_DATE_FORMAT);
++
++      const newDateFieldValues = {
++        customText: formattedDate,
++        inserted: true,
++      };
++
++      await tx.field.updateMany({
++        where: {
++          id: {
++            in: uninsertedDateFields.map((field) => field.id),
+           },
+-          requestMetadata,
+-          data: {
+-            recipientEmail: recipientEmail,
+-            recipientId: recipient.id,
+-            recipientName: recipientName,
+-            recipientRole: recipient.role,
+-            fieldId: field.secondaryId,
+-            field: {
+-              type: FieldType.DATE,
+-              data: formattedDate,
++        },
++        data: {
++          ...newDateFieldValues,
++        },
++      });
++
++      // Create audit log entries for each auto-inserted date field.
++      await tx.documentAuditLog.createMany({
++        data: uninsertedDateFields.map((field) =>
++          createDocumentAuditLogData({
++            type: DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_FIELD_INSERTED,
++            envelopeId: envelope.id,
++            user: {
++              email: recipientEmail,
++              name: recipientName,
+             },
+-          },
+-        }),
+-      ),
+-    });
++            requestMetadata,
++            data: {
++              recipientEmail: recipientEmail,
++              recipientId: recipient.id,
++              recipientName: recipientName,
++              recipientRole: recipient.role,
++              fieldId: field.secondaryId,
++              field: {
++                type: FieldType.DATE,
++                data: formattedDate,
++              },
++            },
++          }),
++        ),
++      });
+ 
+-    // Update the local fields array so the subsequent validation check passes.
+-    fields = fields.map((field) => {
+-      if (field.type === FieldType.DATE && !field.inserted) {
+-        return {
+-          ...field,
+-          ...newDateFieldValues,
+-        };
+-      }
++      // Update the local fields array so the subsequent validation check passes.
++      fields = fields.map((field) => {
++        if (field.type === FieldType.DATE && !field.inserted) {
++          return {
++            ...field,
++            ...newDateFieldValues,
++          };
++        }
+ 
+-      return field;
+-    });
+-  }
++        return field;
++      });
++    }
+ 
+-  if (fieldsContainUnsignedRequiredField(fields)) {
+-    throw new AppError(AppErrorCode.RECIPIENT_HAS_UNSIGNED_FIELDS, {
+-      message: `Recipient ${recipient.id} has unsigned fields`,
+-      statusCode: 400,
+-    });
+-  }
++    if (fieldsContainUnsignedRequiredField(fields)) {
++      throw new AppError(AppErrorCode.RECIPIENT_HAS_UNSIGNED_FIELDS, {
++        message: `Recipient ${recipient.id} has unsigned fields`,
++        statusCode: 400,
++      });
++    }
+ 
+-  await prisma.$transaction(async (tx) => {
+     // Conditional update so two concurrent completion requests can't both
+     // proceed: only the request that transitions the recipient to SIGNED
+     // continues, the loser sees a count of 0 and aborts.
+@@ -347,7 +397,7 @@ export const completeDocumentWithToken = async ({
+       });
+     }
+ 
+-    if (recipientEmail !== recipient.email || recipientName !== recipient.name) {
++    if (recipientEmail !== lockedRecipient.email || recipientName !== lockedRecipient.name) {
+       await tx.documentAuditLog.create({
+         data: createDocumentAuditLogData({
+           type: DOCUMENT_AUDIT_LOG_TYPE.RECIPIENT_UPDATED,
+@@ -358,19 +408,19 @@ export const completeDocumentWithToken = async ({
+           },
+           requestMetadata,
+           data: {
+-            recipientEmail: recipient.email,
+-            recipientName: recipient.name,
++            recipientEmail: lockedRecipient.email,
++            recipientName: lockedRecipient.name,
+             recipientId: recipient.id,
+             recipientRole: recipient.role,
+             changes: [
+               {
+                 type: RECIPIENT_DIFF_TYPE.NAME,
+-                from: recipient.name,
++                from: lockedRecipient.name,
+                 to: recipientName,
+               },
+               {
+                 type: RECIPIENT_DIFF_TYPE.EMAIL,
+-                from: recipient.email,
++                from: lockedRecipient.email,
+                 to: recipientEmail,
+               },
+             ],
+@@ -402,6 +452,8 @@ export const completeDocumentWithToken = async ({
+         },
+       }),
+     });
++
++    return { recipientName, recipientEmail };
+   });
+ 
+   const envelopeWithRelations = await prisma.envelope.findUniqueOrThrow({
+diff --git a/packages/lib/server-only/document/is-recipient-authorized.test.ts b/packages/lib/server-only/document/is-recipient-authorized.test.ts
+new file mode 100644
+index 000000000..7eb805410
+--- /dev/null
++++ b/packages/lib/server-only/document/is-recipient-authorized.test.ts
+@@ -0,0 +1,77 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++
++vi.mock('@documenso/prisma', () => ({ prisma: { user: { findFirst: vi.fn() } } }));
++vi.mock('../2fa/verify-2fa-token', () => ({ verifyTwoFactorAuthenticationToken: vi.fn(async () => true) }));
++vi.mock('../2fa/verify-password', () => ({ verifyPassword: vi.fn(async () => true) }));
++vi.mock('../2fa/email/validate-2fa-token-from-email', () => ({
++  validateTwoFactorTokenFromEmail: vi.fn(async ({ code }: { code: string }) => code === '123456'),
++}));
++
++import { prisma } from '@documenso/prisma';
++import { isRecipientAuthorized } from './is-recipient-authorized';
++
++const check = async (accessAuth: string[], authOptions: unknown, signedInAs: string) => {
++  vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: 7, email: signedInAs } as never);
++
++  return await isRecipientAuthorized({
++    type: 'ACCESS_2FA',
++    documentAuthOptions: { globalAccessAuth: accessAuth, globalActionAuth: [] } as never,
++    recipient: { email: 'signer@example.org', envelopeId: 'envelope_1', authOptions: null } as never,
++    userId: 7,
++    authOptions: authOptions as never,
++  });
++};
++
++const authenticator = { type: 'TWO_FACTOR_AUTH', method: 'authenticator', token: '000000' };
++
++describe('isRecipientAuthorized: the code a recipient enters to complete', () => {
++  beforeEach(() => vi.clearAllMocks());
++
++  it("accepts the recipient's own authenticator", async () => {
++    expect(await check(['TWO_FACTOR_AUTH'], authenticator, 'Signer@Example.org')).toBe(true);
++  });
++
++  it("refuses another account's authenticator", async () => {
++    expect(await check(['TWO_FACTOR_AUTH'], authenticator, 'someone-else@example.org')).toBe(false);
++  });
++
++  it('refuses being signed in as a substitute for the code', async () => {
++    expect(await check(['ACCOUNT', 'TWO_FACTOR_AUTH'], { type: 'ACCOUNT' }, 'signer@example.org')).toBe(false);
++  });
++
++  it('checks the emailed code', async () => {
++    expect(
++      await check(['TWO_FACTOR_AUTH'], { type: 'TWO_FACTOR_AUTH', method: 'email', token: '123456' }, 'x@example.org'),
++    ).toBe(true);
++    expect(
++      await check(['TWO_FACTOR_AUTH'], { type: 'TWO_FACTOR_AUTH', method: 'email', token: '654321' }, 'x@example.org'),
++    ).toBe(false);
++  });
++});
++
++describe('isRecipientAuthorized: re-authentication to sign a field', () => {
++  const sign = async (signedInAs: string) => {
++    vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: 7, email: signedInAs } as never);
++
++    const results = [];
++
++    for (const authOptions of [authenticator, { type: 'PASSWORD', password: 'x' }]) {
++      results.push(
++        await isRecipientAuthorized({
++          type: 'ACTION',
++          documentAuthOptions: { globalAccessAuth: [], globalActionAuth: [authOptions.type] } as never,
++          recipient: { email: 'signer@example.org', envelopeId: 'envelope_1', authOptions: null } as never,
++          userId: 7,
++          authOptions: authOptions as never,
++        }),
++      );
++    }
++
++    return results;
++  };
++
++  it("accepts the recipient's account and refuses any other", async () => {
++    expect(await sign('signer@example.org')).toEqual([true, true]);
++    expect(await sign('someone-else@example.org')).toEqual([false, false]);
++  });
++});
+diff --git a/packages/lib/server-only/document/is-recipient-authorized.ts b/packages/lib/server-only/document/is-recipient-authorized.ts
+index 9150a6ad0..1369f5282 100644
+--- a/packages/lib/server-only/document/is-recipient-authorized.ts
++++ b/packages/lib/server-only/document/is-recipient-authorized.ts
+@@ -64,7 +64,10 @@ export const isRecipientAuthorized = async ({
+ 
+   const authMethods: TDocumentAuth[] = match(type)
+     .with('ACCESS', () => derivedRecipientAccessAuth)
+-    .with('ACCESS_2FA', () => derivedRecipientAccessAuth)
++    .with('ACCESS_2FA', () =>
++      // Account access is checked separately; it cannot substitute for a required code at completion.
++      derivedRecipientAccessAuth.filter((method) => method === DocumentAuth.TWO_FACTOR_AUTH),
++    )
+     .with('ACTION', () => derivedRecipientActionAuth)
+     .exhaustive();
+ 
+@@ -90,6 +93,24 @@ export const isRecipientAuthorized = async ({
+     return false;
+   }
+ 
++  // TDPdf fork: a passkey, authenticator or password must belong to the recipient. Upstream checks it against whoever is
++  // signed in, so anyone holding the signing link could pass with an account of their own. The signing page already asks
++  // for the recipient's account, and a direct template fixes the email to the signed-in account.
++  if (
++    type !== 'ACCESS' &&
++    (authOptions.type === DocumentAuth.PASSKEY ||
++      authOptions.type === DocumentAuth.PASSWORD ||
++      (authOptions.type === DocumentAuth.TWO_FACTOR_AUTH && !(type === 'ACCESS_2FA' && authOptions.method === 'email')))
++  ) {
++    const signedInUser = userId
++      ? await prisma.user.findFirst({ where: { id: userId }, select: { email: true } })
++      : null;
++
++    if (signedInUser?.email.toLowerCase() !== recipient.email.trim().toLowerCase()) {
++      return false;
++    }
++  }
++
+   return await match(authOptions)
+     .with({ type: DocumentAuth.ACCOUNT }, async () => {
+       if (!userId) {
+diff --git a/packages/lib/server-only/document/reject-document-on-behalf-of.ts b/packages/lib/server-only/document/reject-document-on-behalf-of.ts
+index 4d146d4fb..758581f21 100644
+--- a/packages/lib/server-only/document/reject-document-on-behalf-of.ts
++++ b/packages/lib/server-only/document/reject-document-on-behalf-of.ts
+@@ -9,7 +9,6 @@
+ import { jobs } from '@documenso/lib/jobs/client';
+ import { prisma } from '@documenso/prisma';
+ import { DocumentStatus, EnvelopeType, SigningStatus } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { DOCUMENT_AUDIT_LOG_TYPE } from '../../types/document-audit-logs';
+ import type { ApiRequestMetadata } from '../../universal/extract-request-metadata';
+@@ -18,6 +17,7 @@ import { mapSecondaryIdToDocumentId } from '../../utils/envelope';
+ import { assertRecipientNotExpired } from '../../utils/recipients';
+ import { buildTeamWhereQuery } from '../../utils/teams';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelope } from '../envelope/lock-envelope';
+ import { findUserByProvidedEmail } from '../user/find-user-by-provided-email';
+ 
+ export type RejectDocumentOnBehalfOfOptions = {
+@@ -113,18 +113,29 @@ export async function rejectDocumentOnBehalfOf({
+ 
+   // Update the recipient status to rejected and record an external rejection
+   // audit log within the same transaction.
+-  const [updatedRecipient] = await prisma.$transaction([
+-    prisma.recipient.update({
++  const updatedRecipient = await prisma.$transaction(async (tx) => {
++    const lockedEnvelope = await lockEnvelope(tx, envelope.id);
++
++    // Conditional, so that rejecting and completing at the same moment cannot both succeed.
++    const { count } = await tx.recipient.updateMany({
+       where: {
+         id: recipient.id,
++        signingStatus: SigningStatus.NOT_SIGNED,
+       },
+       data: {
+         signedAt: new Date(),
+         signingStatus: SigningStatus.REJECTED,
+         rejectionReason: reason,
+       },
+-    }),
+-    prisma.documentAuditLog.create({
++    });
++
++    if (count === 0 || lockedEnvelope.status !== DocumentStatus.PENDING) {
++      throw new AppError(AppErrorCode.INVALID_REQUEST, {
++        message: `Recipient ${recipient.id} has already actioned this document`,
++      });
++    }
++
++    await tx.documentAuditLog.create({
+       data: createDocumentAuditLogData({
+         envelopeId: envelope.id,
+         type: DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_RECIPIENT_REJECTED,
+@@ -144,8 +155,10 @@ export async function rejectDocumentOnBehalfOf({
+           onBehalfOfUserName: electedUser?.name,
+         },
+       }),
+-    }),
+-  ]);
++    });
++
++    return await tx.recipient.findUniqueOrThrow({ where: { id: recipient.id } });
++  });
+ 
+   const legacyDocumentId = mapSecondaryIdToDocumentId(envelope.secondaryId);
+ 
+diff --git a/packages/lib/server-only/document/reject-document-with-token.ts b/packages/lib/server-only/document/reject-document-with-token.ts
+index 673a4341e..437a4d5e3 100644
+--- a/packages/lib/server-only/document/reject-document-with-token.ts
++++ b/packages/lib/server-only/document/reject-document-with-token.ts
+@@ -9,7 +9,6 @@
+ import { jobs } from '@documenso/lib/jobs/client';
+ import { prisma } from '@documenso/prisma';
+ import { DocumentStatus, EnvelopeType, SigningStatus } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { DOCUMENT_AUDIT_LOG_TYPE } from '../../types/document-audit-logs';
+ import type { RequestMetadata } from '../../universal/extract-request-metadata';
+@@ -17,16 +16,25 @@ import { createDocumentAuditLogData } from '../../utils/document-audit-logs';
+ import type { EnvelopeIdOptions } from '../../utils/envelope';
+ import { mapSecondaryIdToDocumentId, unsafeBuildEnvelopeIdQuery } from '../../utils/envelope';
+ import { assertRecipientNotExpired } from '../../utils/recipients';
++import { lockEnvelope } from '../envelope/lock-envelope';
+ import { assertSenderNotDisabled } from '../user/assert-user-not-disabled';
++import { assertRecipientHasAccess } from './assert-recipient-has-access';
+ 
+ export type RejectDocumentWithTokenOptions = {
+   token: string;
+   id: EnvelopeIdOptions;
+   reason: string;
++  userId?: number;
+   requestMetadata?: RequestMetadata;
+ };
+ 
+-export async function rejectDocumentWithToken({ token, id, reason, requestMetadata }: RejectDocumentWithTokenOptions) {
++export async function rejectDocumentWithToken({
++  token,
++  id,
++  reason,
++  userId,
++  requestMetadata,
++}: RejectDocumentWithTokenOptions) {
+   // Find the recipient and document in a single query
+   const recipient = await prisma.recipient.findFirst({
+     where: {
+@@ -62,19 +70,33 @@ export async function rejectDocumentWithToken({ token, id, reason, requestMetada
+ 
+   assertRecipientNotExpired(recipient);
+ 
++  // TDPdf fork: the signing page checks access when it loads; the action has to check it too.
++  await assertRecipientHasAccess({ envelope, recipient, userId });
++
+   // Update the recipient status to rejected
+-  const [updatedRecipient] = await prisma.$transaction([
+-    prisma.recipient.update({
++  const updatedRecipient = await prisma.$transaction(async (tx) => {
++    const lockedEnvelope = await lockEnvelope(tx, envelope.id);
++
++    // Conditional, so that rejecting and completing at the same moment cannot both succeed.
++    const { count } = await tx.recipient.updateMany({
+       where: {
+         id: recipient.id,
++        signingStatus: SigningStatus.NOT_SIGNED,
+       },
+       data: {
+         signedAt: new Date(),
+         signingStatus: SigningStatus.REJECTED,
+         rejectionReason: reason,
+       },
+-    }),
+-    prisma.documentAuditLog.create({
++    });
++
++    if (count === 0 || lockedEnvelope.status !== DocumentStatus.PENDING) {
++      throw new AppError(AppErrorCode.INVALID_REQUEST, {
++        message: `Recipient ${recipient.id} has already actioned this document`,
++      });
++    }
++
++    await tx.documentAuditLog.create({
+       data: createDocumentAuditLogData({
+         envelopeId: envelope.id,
+         type: DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_RECIPIENT_REJECTED,
+@@ -91,8 +113,10 @@ export async function rejectDocumentWithToken({ token, id, reason, requestMetada
+         },
+         requestMetadata,
+       }),
+-    }),
+-  ]);
++    });
++
++    return await tx.recipient.findUniqueOrThrow({ where: { id: recipient.id } });
++  });
+ 
+   const legacyDocumentId = mapSecondaryIdToDocumentId(envelope.secondaryId);
+ 
+diff --git a/packages/lib/server-only/document/send-document.ts b/packages/lib/server-only/document/send-document.ts
+index db1a3c995..338af1218 100644
+--- a/packages/lib/server-only/document/send-document.ts
++++ b/packages/lib/server-only/document/send-document.ts
+@@ -44,6 +44,7 @@ import { getRecipientsInActiveSigningStep } from '../../utils/recipient-groups';
+ import { getRecipientsWithMissingFields, isRecipientEmailValidForSending } from '../../utils/recipients';
+ import { loadContentImages } from '../data-content/load-content-images';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelope } from '../envelope/lock-envelope';
+ import {
+   commitRenderedEnvelopeItems,
+   RENDER_CONTENTS_CONCURRENCY,
+@@ -335,6 +336,16 @@ export const sendDocument = async ({ id, userId, teamId, sendEmail, requestMetad
+   }
+ 
+   const updatedEnvelope = await prisma.$transaction(async (tx) => {
++    const lockedEnvelope = await lockEnvelope(tx, envelope.id);
++
++    // Without this a resend that overlaps the last signature would set a completed document back to pending.
++    if (lockedEnvelope.status !== envelope.status) {
++      throw new AppError(AppErrorCode.INVALID_REQUEST, {
++        message: `Document ${envelope.id} was changed by another request while it was being sent, try again`,
++        statusCode: 409,
++      });
++    }
++
+     if (envelope.status === DocumentStatus.DRAFT) {
+       await commitRenderedEnvelopeItems(tx, {
+         envelopeId: envelope.id,
+diff --git a/packages/lib/server-only/envelope-content/assert-content-can-be-changed.ts b/packages/lib/server-only/envelope-content/assert-content-can-be-changed.ts
+index 61fbbd289..6b467e544 100644
+--- a/packages/lib/server-only/envelope-content/assert-content-can-be-changed.ts
++++ b/packages/lib/server-only/envelope-content/assert-content-can-be-changed.ts
+@@ -1,7 +1,7 @@
+-import type { DocumentStatus, Envelope, Prisma } from '@prisma/client';
+-
++import type { Envelope, Prisma } from '@prisma/client';
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { canContentBeChanged } from '../../utils/envelope';
++import { lockEnvelope } from '../envelope/lock-envelope';
+ 
+ /**
+  * Contents are rendered into the PDF when the envelope is sent, so from then on
+@@ -18,23 +18,7 @@ export const assertContentCanBeChanged = async (
+   envelope: Pick<Envelope, 'id' | 'status'>,
+   tx?: Prisma.TransactionClient,
+ ) => {
+-  let current: Pick<Envelope, 'status'> = envelope;
+-
+-  if (tx) {
+-    const rows = await tx.$queryRaw<
+-      { status: DocumentStatus }[]
+-    >`SELECT "status" FROM "Envelope" WHERE "id" = ${envelope.id} FOR UPDATE`;
+-
+-    const row = rows[0];
+-
+-    if (!row) {
+-      throw new AppError(AppErrorCode.NOT_FOUND, {
+-        message: 'Envelope not found',
+-      });
+-    }
+-
+-    current = row;
+-  }
++  const current = tx ? await lockEnvelope(tx, envelope.id) : envelope;
+ 
+   if (canContentBeChanged(current)) {
+     return;
+diff --git a/packages/lib/server-only/envelope-content/insert-contents-into-envelope-item.ts b/packages/lib/server-only/envelope-content/insert-contents-into-envelope-item.ts
+index 223f5f46d..639057b50 100644
+--- a/packages/lib/server-only/envelope-content/insert-contents-into-envelope-item.ts
++++ b/packages/lib/server-only/envelope-content/insert-contents-into-envelope-item.ts
+@@ -1,12 +1,12 @@
+ import { prisma } from '@documenso/prisma';
+ import type { DocumentData, Prisma } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import type { ContentImageMap } from '../../universal/content-renderer/content-renderer';
+ import { getFileServerSide } from '../../universal/upload/get-file.server';
+ import { putPdfFileServerSide } from '../../universal/upload/put-file.server';
+ import type { EnvelopeContentSnapshot } from '../../utils/envelope-content';
+ import { areEnvelopeContentsEqual } from '../../utils/envelope-content';
++import { lockEnvelope } from '../envelope/lock-envelope';
+ import { generatePartialSignedPdf } from '../pdf/generate-partial-signed-pdf';
+ import type { OverlayContent } from '../pdf/insert-field-in-pdf-v2';
+ 
+@@ -121,7 +121,7 @@ type CommitRenderedEnvelopeItemsOptions = {
+  * write can land in between. The write's own status check
+  * (`assertContentCanBeChanged`) only catches the case where the send has
+  * already committed; the check here catches the other order. Both sides take
+- * the same `FOR UPDATE` lock on the envelope row, so whichever gets it second
++ * the same lock (`lockEnvelope`) on the envelope row, so whichever gets it second
+  * sees the other's committed state and fails.
+  *
+  * Each switch is guarded by the document data the item pointed at when it was
+@@ -162,7 +162,7 @@ const assertEnvelopeContentsUnchanged = async (
+   tx: Prisma.TransactionClient,
+   { envelopeId, contents }: AssertEnvelopeContentsUnchangedOptions,
+ ) => {
+-  await tx.$queryRaw`SELECT "id" FROM "Envelope" WHERE "id" = ${envelopeId} FOR UPDATE`;
++  await lockEnvelope(tx, envelopeId);
+ 
+   const currentContents = await tx.envelopeContent.findMany({
+     where: {
+diff --git a/packages/lib/server-only/envelope/lock-envelope-for-authoring.ts b/packages/lib/server-only/envelope/lock-envelope-for-authoring.ts
+new file mode 100644
+index 000000000..4302ee996
+--- /dev/null
++++ b/packages/lib/server-only/envelope/lock-envelope-for-authoring.ts
+@@ -0,0 +1,30 @@
++import type { Prisma } from '@prisma/client';
++
++import { AppError, AppErrorCode } from '../../errors/app-error';
++import { canRecipientBeModified } from '../../utils/recipients';
++import { lockEnvelope } from './lock-envelope';
++
++/**
++ * TDPdf fork: call first in every transaction where the sender changes or removes recipients or their fields.
++ *
++ * Signing takes the same lock, so once this returns none of the given recipients has signed or filled in a field, and
++ * none can until the transaction ends. The check made before the transaction can be out of date by now.
++ */
++export const lockEnvelopeForAuthoring = async (
++  tx: Prisma.TransactionClient,
++  envelopeId: string,
++  recipientIds: number[],
++) => {
++  await lockEnvelope(tx, envelopeId);
++
++  const recipients = await tx.recipient.findMany({
++    where: { envelopeId, id: { in: recipientIds } },
++    include: { fields: { select: { recipientId: true, inserted: true } } },
++  });
++
++  if (recipients.some((recipient) => !canRecipientBeModified(recipient, recipient.fields))) {
++    throw new AppError(AppErrorCode.INVALID_REQUEST, {
++      message: 'Recipient has already interacted with the document.',
++    });
++  }
++};
+diff --git a/packages/lib/server-only/envelope/lock-envelope.ts b/packages/lib/server-only/envelope/lock-envelope.ts
+new file mode 100644
+index 000000000..dbd256a57
+--- /dev/null
++++ b/packages/lib/server-only/envelope/lock-envelope.ts
+@@ -0,0 +1,66 @@
++import { type DocumentStatus, Prisma } from '@prisma/client';
++
++import { AppError, AppErrorCode } from '../../errors/app-error';
++
++// Shorter than the 10s interactive transaction timeout (packages/prisma/index.ts), so a request
++// queued behind a slow holder fails with a 409 here rather than with a 500 from the transaction
++// timeout, and still has time for its own writes once it gets the lock.
++const ENVELOPE_LOCK_TIMEOUT = '5s';
++
++const POSTGRES_LOCK_NOT_AVAILABLE = '55P03';
++
++type LockedEnvelope = {
++  id: string;
++  status: DocumentStatus;
++  signatureLevel: string;
++  deletedAt: Date | null;
++};
++
++/**
++ * Locks the envelope row until the transaction ends and returns its current state. Signing,
++ * completing, rejecting, sending and authoring all take it, so they run one at a time per
++ * envelope. Anything read before the lock may be stale: decide from reads made after it.
++ *
++ * `FOR NO KEY UPDATE`, not `FOR UPDATE`: inserting a row which references the envelope (audit
++ * logs, fields, recipients) takes `FOR KEY SHARE` on it, which `FOR UPDATE` blocks. That
++ * deadlocked a field update with a signer holding the envelope.
++ *
++ * Must be the first statement of the transaction, and the only way an envelope row is locked.
++ * A later lock or a second lock mode can deadlock, and a raw lock has no timeout.
++ */
++export const lockEnvelope = async (tx: Prisma.TransactionClient, envelopeId: string): Promise<LockedEnvelope> => {
++  await tx.$executeRaw`SELECT set_config('lock_timeout', ${ENVELOPE_LOCK_TIMEOUT}, true)`;
++
++  const rows = await tx.$queryRaw<LockedEnvelope[]>`
++    SELECT "id", "status", "signatureLevel", "deletedAt"
++    FROM "Envelope"
++    WHERE "id" = ${envelopeId}
++    FOR NO KEY UPDATE
++  `.catch((error: unknown) => {
++    const isLockTimeout =
++      error instanceof Prisma.PrismaClientKnownRequestError && error.meta?.code === POSTGRES_LOCK_NOT_AVAILABLE;
++
++    if (isLockTimeout) {
++      throw new AppError(AppErrorCode.INVALID_REQUEST, {
++        message: `Envelope ${envelopeId} is being changed by another request, try again`,
++        statusCode: 409,
++      });
++    }
++
++    throw error;
++  });
++
++  // The timeout is only meant for this lock. Prisma does not map a lock timeout raised by a
++  // later query of the transaction, which would surface as a 500.
++  await tx.$executeRaw`SET LOCAL lock_timeout TO DEFAULT`;
++
++  const envelope = rows[0];
++
++  if (!envelope) {
++    throw new AppError(AppErrorCode.NOT_FOUND, {
++      message: `Envelope ${envelopeId} not found`,
++    });
++  }
++
++  return envelope;
++};
+diff --git a/packages/lib/server-only/envelope/signing-races.test.ts b/packages/lib/server-only/envelope/signing-races.test.ts
+new file mode 100644
+index 000000000..0701dec4a
+--- /dev/null
++++ b/packages/lib/server-only/envelope/signing-races.test.ts
+@@ -0,0 +1,180 @@
++import { prisma } from '@documenso/prisma';
++import { seedPendingDocument } from '@documenso/prisma/seed/documents';
++import { seedUser } from '@documenso/prisma/seed/users';
++import { DocumentStatus, SigningStatus } from '@prisma/client';
++import { describe, expect, it, vi } from 'vitest';
++
++import { completeDocumentWithToken } from '../document/complete-document-with-token';
++import { rejectDocumentWithToken } from '../document/reject-document-with-token';
++import { sendDocument } from '../document/send-document';
++import { removeSignedFieldWithToken } from '../field/remove-signed-field-with-token';
++import { setFieldsForDocument } from '../field/set-fields-for-document';
++import { updateEnvelopeFields } from '../field/update-envelope-fields';
++import { setDocumentRecipients } from '../recipient/set-document-recipients';
++
++vi.mock('../../jobs/client', () => ({ jobs: { triggerJob: vi.fn() } }));
++vi.mock('../webhooks/trigger/trigger-webhook', () => ({ triggerWebhook: vi.fn() }));
++
++/**
++ * TDPdf fork. Needs a throwaway migrated Postgres in NEXT_PRIVATE_DATABASE_URL, so it only runs with
++ * RUN_DATABASE_TESTS=1 (see fork/README.md, patch 0012). Never point it at real data.
++ */
++describe.skipIf(process.env.RUN_DATABASE_TESTS !== '1')('signing races', () => {
++  const requestMetadata = { requestMetadata: {}, source: 'app', auth: null } as never;
++
++  const seed = async (authOptions?: object) => {
++    const { user, team } = await seedUser();
++    const envelope = await seedPendingDocument(user, team.id, ['first@example.org', 'second@example.org'], {
++      createDocumentOptions: authOptions ? { authOptions } : {},
++    } as never);
++    const recipients = await prisma.recipient.findMany({
++      where: { envelopeId: envelope.id },
++      include: { fields: true },
++      orderBy: { id: 'asc' },
++    });
++
++    return {
++      envelope,
++      recipients,
++      id: { type: 'envelopeId' as const, id: envelope.id },
++      owner: { userId: user.id, teamId: team.id },
++    };
++  };
++
++  /** Runs `action` while the envelope is locked, and has the first recipient sign before the lock is released. */
++  const whileFirstRecipientSigns = async (
++    envelopeId: string,
++    recipientId: number,
++    action: () => Promise<unknown>,
++  ): Promise<PromiseSettledResult<unknown>> => {
++    let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
++
++    await prisma.$transaction(async (tx) => {
++      await tx.$queryRaw`SELECT "id" FROM "Envelope" WHERE "id" = ${envelopeId} FOR NO KEY UPDATE`;
++      pending = Promise.allSettled([action()]);
++      await new Promise((resolve) => setTimeout(resolve, 700));
++      await tx.recipient.update({ where: { id: recipientId }, data: { signingStatus: SigningStatus.SIGNED } });
++    });
++
++    return (await pending!)[0];
++  };
++
++  it('never both rejects and completes', async () => {
++    for (let round = 0; round < 15; round += 1) {
++      const { recipients, id } = await seed();
++      const { token } = recipients[0];
++
++      const results = await Promise.allSettled([
++        completeDocumentWithToken({ token, id }),
++        rejectDocumentWithToken({ token, id, reason: 'no' }),
++      ]);
++
++      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
++    }
++  }, 60_000);
++
++  it('does not move a field once its signer has signed', async () => {
++    const { envelope, recipients, id, owner } = await seed();
++    const [field] = recipients[0].fields;
++    await prisma.field.update({ where: { id: field.id }, data: { inserted: false } });
++
++    const result = await whileFirstRecipientSigns(envelope.id, recipients[0].id, async () =>
++      updateEnvelopeFields({ ...owner, id, fields: [{ id: field.id, pageX: 50 }], requestMetadata }),
++    );
++
++    expect(result.status).toBe('rejected');
++    expect(Number((await prisma.field.findUniqueOrThrow({ where: { id: field.id } })).positionX)).toBe(1);
++  }, 30_000);
++
++  it('does not clear a field once its signer has signed', async () => {
++    const { envelope, recipients } = await seed();
++    const [field] = recipients[0].fields;
++
++    const result = await whileFirstRecipientSigns(envelope.id, recipients[0].id, async () =>
++      removeSignedFieldWithToken({ token: recipients[0].token, fieldId: field.id }),
++    );
++
++    expect(result.status).toBe('rejected');
++    expect((await prisma.field.findUniqueOrThrow({ where: { id: field.id } })).inserted).toBe(true);
++  }, 30_000);
++
++  it('does not let the sender drop a recipient who signed, or their fields', async () => {
++    const { envelope, recipients, id, owner } = await seed();
++    await completeDocumentWithToken({ token: recipients[0].token, id });
++
++    await expect(setDocumentRecipients({ ...owner, id, recipients: [], requestMetadata })).rejects.toThrow(
++      'interacted',
++    );
++    await expect(setFieldsForDocument({ ...owner, id, fields: [], requestMetadata })).rejects.toThrow('interacted');
++
++    expect(await prisma.recipient.count({ where: { envelopeId: envelope.id } })).toBe(2);
++    expect(await prisma.field.count({ where: { envelopeId: envelope.id } })).toBe(2);
++  }, 30_000);
++
++  it('does not set a document back to pending when a resend overlaps its completion', async () => {
++    const { envelope, id, owner } = await seed();
++    // Every signer needs a signature field before a document can be sent.
++    await prisma.field.updateMany({ where: { envelopeId: envelope.id }, data: { type: 'SIGNATURE' } });
++    let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
++
++    await prisma.$transaction(async (tx) => {
++      await tx.$queryRaw`SELECT "id" FROM "Envelope" WHERE "id" = ${envelope.id} FOR NO KEY UPDATE`;
++      pending = Promise.allSettled([sendDocument({ ...owner, id, sendEmail: false, requestMetadata })]);
++      await new Promise((resolve) => setTimeout(resolve, 1500));
++      await tx.envelope.update({ where: { id: envelope.id }, data: { status: DocumentStatus.COMPLETED } });
++    });
++
++    const [result] = await pending!;
++    const { status } = await prisma.envelope.findUniqueOrThrow({ where: { id: envelope.id } });
++    expect(status).toBe(DocumentStatus.COMPLETED);
++    expect(result.status === 'rejected' && String(result.reason)).toContain('changed by another request');
++  }, 30_000);
++
++  it('leaves no date behind when completing is refused', async () => {
++    const { envelope, recipients, id } = await seed();
++    const [field] = recipients[0].fields;
++    await prisma.envelope.update({ where: { id: envelope.id }, data: { internalVersion: 2 } });
++    await prisma.field.update({ where: { id: field.id }, data: { type: 'DATE', inserted: false, customText: '' } });
++    let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
++
++    await prisma.$transaction(async (tx) => {
++      await tx.$queryRaw`SELECT "id" FROM "Envelope" WHERE "id" = ${envelope.id} FOR NO KEY UPDATE`;
++      pending = Promise.allSettled([completeDocumentWithToken({ token: recipients[0].token, id })]);
++      await new Promise((resolve) => setTimeout(resolve, 700));
++      await tx.recipient.update({
++        where: { id: recipients[0].id },
++        data: { signingStatus: SigningStatus.REJECTED },
++      });
++    });
++
++    expect((await pending!)[0].status).toBe('rejected');
++    expect((await prisma.field.findUniqueOrThrow({ where: { id: field.id } })).inserted).toBe(false);
++  }, 30_000);
++
++  it('fills in the date and signs when completing succeeds', async () => {
++    const { envelope, recipients, id } = await seed();
++    const [field] = recipients[0].fields;
++    await prisma.envelope.update({ where: { id: envelope.id }, data: { internalVersion: 2 } });
++    await prisma.field.update({ where: { id: field.id }, data: { type: 'DATE', inserted: false, customText: '' } });
++
++    await completeDocumentWithToken({ token: recipients[0].token, id });
++
++    const signed = await prisma.recipient.findUniqueOrThrow({
++      where: { id: recipients[0].id },
++      include: { fields: true },
++    });
++    expect([signed.signingStatus, signed.fields[0].inserted]).toEqual([SigningStatus.SIGNED, true]);
++    expect(signed.fields[0].customText).not.toBe('');
++  }, 30_000);
++
++  it("needs the recipient's account when the document requires one", async () => {
++    const { envelope, recipients, id } = await seed({ globalAccessAuth: ['ACCOUNT'], globalActionAuth: [] });
++    const { token } = recipients[0];
++
++    await expect(completeDocumentWithToken({ token, id })).rejects.toThrow('access');
++    await expect(rejectDocumentWithToken({ token, id, reason: 'no' })).rejects.toThrow('access');
++
++    const { status } = await prisma.envelope.findUniqueOrThrow({ where: { id: envelope.id } });
++    expect(status).toBe(DocumentStatus.PENDING);
++  }, 30_000);
++});
+diff --git a/packages/lib/server-only/field/create-envelope-fields.ts b/packages/lib/server-only/field/create-envelope-fields.ts
+index 1d231244b..f39d04fe5 100644
+--- a/packages/lib/server-only/field/create-envelope-fields.ts
++++ b/packages/lib/server-only/field/create-envelope-fields.ts
+@@ -8,13 +8,13 @@ import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-
+ import { prisma } from '@documenso/prisma';
+ import { PDF } from '@libpdf/core';
+ import { EnvelopeType } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import type { EnvelopeIdOptions } from '../../utils/envelope';
+ import { mapFieldToLegacyField } from '../../utils/fields';
+ import { canRecipientFieldsBeModified } from '../../utils/recipients';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ import { type BoundingBox, whiteoutRegions } from '../pdf/auto-place-fields';
+ 
+ type CoordinatePosition = {
+@@ -254,6 +254,11 @@ export const createEnvelopeFields = async ({
+   });
+ 
+   const createdFields = await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(
++      tx,
++      envelope.id,
++      validatedFields.map((field) => field.recipientId),
++    );
+     await assertEnvelopeMutable(envelope, tx);
+ 
+     const newlyCreatedFields = await tx.field.createManyAndReturn({
+diff --git a/packages/lib/server-only/field/delete-document-field.ts b/packages/lib/server-only/field/delete-document-field.ts
+index ae9cc1247..95a2dae6b 100644
+--- a/packages/lib/server-only/field/delete-document-field.ts
++++ b/packages/lib/server-only/field/delete-document-field.ts
+@@ -3,11 +3,11 @@ import type { ApiRequestMetadata } from '@documenso/lib/universal/extract-reques
+ import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { canRecipientFieldsBeModified } from '../../utils/recipients';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ 
+ export interface DeleteDocumentFieldOptions {
+   userId: number;
+@@ -84,6 +84,7 @@ export const deleteDocumentField = async ({ userId, teamId, fieldId, requestMeta
+   }
+ 
+   return await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(tx, envelope.id, [recipient.id]);
+     await assertEnvelopeMutable(envelope, tx);
+ 
+     const deletedField = await tx.field.delete({
+diff --git a/packages/lib/server-only/field/lock-field-for-signing.ts b/packages/lib/server-only/field/lock-field-for-signing.ts
+new file mode 100644
+index 000000000..e9aa652bd
+--- /dev/null
++++ b/packages/lib/server-only/field/lock-field-for-signing.ts
+@@ -0,0 +1,83 @@
++import { DocumentStatus, type Prisma, SigningStatus } from '@prisma/client';
++
++import { AppError, AppErrorCode } from '../../errors/app-error';
++import { getRecipientFieldsWhereInput } from '../../utils/recipient-queries';
++import { assertRecipientNotExpired } from '../../utils/recipients';
++import { lockEnvelope } from '../envelope/lock-envelope';
++
++export type LockFieldForSigningOptions = {
++  envelopeId: string;
++  fieldId: number;
++  /** The recipient acting on the field: an assistant when prefilling another recipient's field. */
++  recipientId: number;
++};
++
++/**
++ * Locks the envelope and re-reads the field and its recipients. Decide what to write from the
++ * returned rows, not from reads made before this.
++ */
++export const lockFieldForSigning = async (
++  tx: Prisma.TransactionClient,
++  { envelopeId, fieldId, recipientId }: LockFieldForSigningOptions,
++) => {
++  const envelope = await lockEnvelope(tx, envelopeId);
++
++  if (envelope.deletedAt) {
++    throw new AppError(AppErrorCode.INVALID_REQUEST, {
++      message: `Document ${envelopeId} has been deleted`,
++    });
++  }
++
++  if (envelope.status !== DocumentStatus.PENDING) {
++    throw new AppError(AppErrorCode.INVALID_REQUEST, {
++      message: `Document ${envelopeId} must be pending for signing`,
++    });
++  }
++
++  const recipient = await tx.recipient.findFirst({
++    where: {
++      id: recipientId,
++      envelopeId,
++    },
++  });
++
++  if (!recipient) {
++    throw new AppError(AppErrorCode.NOT_FOUND, {
++      message: `Recipient ${recipientId} not found`,
++    });
++  }
++
++  const field = await tx.field.findFirst({
++    where: {
++      id: fieldId,
++      envelopeId,
++      recipient: getRecipientFieldsWhereInput({
++        recipient,
++        allowAssistantAccessToOtherRecipients: true,
++      }),
++    },
++    include: {
++      recipient: true,
++    },
++  });
++
++  if (!field) {
++    throw new AppError(AppErrorCode.NOT_FOUND, {
++      message: `Field ${fieldId} not found`,
++    });
++  }
++
++  assertRecipientNotExpired(recipient);
++  assertRecipientNotExpired(field.recipient);
++
++  if (recipient.signingStatus === SigningStatus.SIGNED || field.recipient.signingStatus === SigningStatus.SIGNED) {
++    throw new AppError(AppErrorCode.INVALID_REQUEST, {
++      message: `Recipient ${recipient.id} has already signed`,
++    });
++  }
++
++  return {
++    recipient,
++    field,
++  };
++};
+diff --git a/packages/lib/server-only/field/remove-signed-field-with-token.ts b/packages/lib/server-only/field/remove-signed-field-with-token.ts
+index c6e68ab88..3bff277ff 100644
+--- a/packages/lib/server-only/field/remove-signed-field-with-token.ts
++++ b/packages/lib/server-only/field/remove-signed-field-with-token.ts
+@@ -6,16 +6,20 @@ import { getRecipientFieldsWhereInput } from '@documenso/lib/utils/recipient-que
+ import { assertRecipientNotExpired } from '@documenso/lib/utils/recipients';
+ import { prisma } from '@documenso/prisma';
+ import { DocumentStatus, RecipientRole, SigningStatus } from '@prisma/client';
++import { assertRecipientHasAccess } from '../document/assert-recipient-has-access';
++import { lockFieldForSigning } from './lock-field-for-signing';
+ 
+ export type RemovedSignedFieldWithTokenOptions = {
+   token: string;
+   fieldId: number;
++  userId?: number;
+   requestMetadata?: RequestMetadata;
+ };
+ 
+ export const removeSignedFieldWithToken = async ({
+   token,
+   fieldId,
++  userId,
+   requestMetadata,
+ }: RemovedSignedFieldWithTokenOptions) => {
+   const recipient = await prisma.recipient.findFirstOrThrow({
+@@ -56,12 +60,17 @@ export const removeSignedFieldWithToken = async ({
+     throw new Error(`Recipient ${recipient.id} has already signed`);
+   }
+ 
++  // TDPdf fork: the signing page checks access when it loads; the action has to check it too.
++  await assertRecipientHasAccess({ envelope, recipient, userId });
++
+   // Unreachable code based on the above query but we need to satisfy TypeScript
+   if (field.recipientId === null) {
+     throw new Error(`Field ${fieldId} has no recipientId`);
+   }
+ 
+   await prisma.$transaction(async (tx) => {
++    await lockFieldForSigning(tx, { envelopeId: envelope.id, fieldId: field.id, recipientId: recipient.id });
++
+     await tx.field.update({
+       where: {
+         id: field.id,
+diff --git a/packages/lib/server-only/field/set-fields-for-document.ts b/packages/lib/server-only/field/set-fields-for-document.ts
+index 054724085..64f5034f4 100644
+--- a/packages/lib/server-only/field/set-fields-for-document.ts
++++ b/packages/lib/server-only/field/set-fields-for-document.ts
+@@ -19,12 +19,12 @@ import { createDocumentAuditLogData, diffFieldChanges } from '@documenso/lib/uti
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType, type Field, FieldType } from '@prisma/client';
+ import { isDeepEqual } from 'remeda';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import type { EnvelopeIdOptions } from '../../utils/envelope';
+ import { mapFieldToLegacyField } from '../../utils/fields';
+ import { canRecipientFieldsBeModified } from '../../utils/recipients';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ 
+ export interface SetFieldsForDocumentOptions {
+   userId: number;
+@@ -125,7 +125,16 @@ export const setFieldsForDocument = async ({
+     };
+   });
+ 
++  const changedRecipientIds = [
++    ...linkedFields
++      .filter((field) => !field._persisted || hasFieldBeenChanged(field._persisted, field))
++      .map((field) => field._recipient.id),
++    ...removedFields.map((field) => field.recipientId),
++  ];
++
+   const persistedFields = await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(tx, envelope.id, changedRecipientIds);
++
+     return await Promise.all(
+       linkedFields.map(async (field) => {
+         const fieldSignerEmail = field._recipient.email.toLowerCase();
+@@ -293,6 +302,12 @@ export const setFieldsForDocument = async ({
+ 
+   if (removedFields.length > 0) {
+     await prisma.$transaction(async (tx) => {
++      await lockEnvelopeForAuthoring(
++        tx,
++        envelope.id,
++        removedFields.map((field) => field.recipientId),
++      );
++
+       await tx.field.deleteMany({
+         where: {
+           id: {
+diff --git a/packages/lib/server-only/field/sign-field-with-token.ts b/packages/lib/server-only/field/sign-field-with-token.ts
+index ea90318a0..9fd15d8f7 100644
+--- a/packages/lib/server-only/field/sign-field-with-token.ts
++++ b/packages/lib/server-only/field/sign-field-with-token.ts
+@@ -9,7 +9,6 @@ import { DocumentStatus, FieldType, RecipientRole, SigningStatus } from '@prisma
+ import { DateTime } from 'luxon';
+ import { isDeepEqual } from 'remeda';
+ import { match } from 'ts-pattern';
+-
+ import { AUTO_SIGNABLE_FIELD_TYPES } from '../../constants/autosign';
+ import { DEFAULT_DOCUMENT_DATE_FORMAT } from '../../constants/date-formats';
+ import { DEFAULT_DOCUMENT_TIME_ZONE } from '../../constants/time-zones';
+@@ -27,8 +26,10 @@ import type { RequestMetadata } from '../../universal/extract-request-metadata';
+ import { createDocumentAuditLogData } from '../../utils/document-audit-logs';
+ import { getRecipientFieldsWhereInput } from '../../utils/recipient-queries';
+ import { assertRecipientNotExpired } from '../../utils/recipients';
++import { assertRecipientHasAccess } from '../document/assert-recipient-has-access';
+ import { validateFieldAuth } from '../document/validate-field-auth';
+ import { assertSenderNotDisabled } from '../user/assert-user-not-disabled';
++import { lockFieldForSigning } from './lock-field-for-signing';
+ 
+ export type SignFieldWithTokenOptions = {
+   token: string;
+@@ -109,6 +110,9 @@ export const signFieldWithToken = async ({
+     throw new Error(`Recipient ${recipient.id} has already signed`);
+   }
+ 
++  // TDPdf fork: the signing page checks access when it loads; the action has to check it too.
++  await assertRecipientHasAccess({ envelope, recipient, userId });
++
+   if (field.inserted) {
+     throw new Error(`Field ${fieldId} has already been inserted`);
+   }
+@@ -238,6 +242,8 @@ export const signFieldWithToken = async ({
+   const assistant = recipient.role === RecipientRole.ASSISTANT ? recipient : undefined;
+ 
+   return await prisma.$transaction(async (tx) => {
++    await lockFieldForSigning(tx, { envelopeId: envelope.id, fieldId: field.id, recipientId: recipient.id });
++
+     const updatedField = await tx.field.update({
+       where: {
+         id: field.id,
+diff --git a/packages/lib/server-only/field/update-envelope-fields.ts b/packages/lib/server-only/field/update-envelope-fields.ts
+index 8eb0a0411..c1aecbf39 100644
+--- a/packages/lib/server-only/field/update-envelope-fields.ts
++++ b/packages/lib/server-only/field/update-envelope-fields.ts
+@@ -6,13 +6,13 @@ import type { ApiRequestMetadata } from '@documenso/lib/universal/extract-reques
+ import { createDocumentAuditLogData, diffFieldChanges } from '@documenso/lib/utils/document-audit-logs';
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType, type FieldType } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import type { EnvelopeIdOptions } from '../../utils/envelope';
+ import { mapFieldToLegacyField } from '../../utils/fields';
+ import { canRecipientFieldsBeModified } from '../../utils/recipients';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ 
+ export interface UpdateEnvelopeFieldsOptions {
+   userId: number;
+@@ -136,6 +136,11 @@ export const updateEnvelopeFields = async ({
+   });
+ 
+   const updatedFields = await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(
++      tx,
++      envelope.id,
++      fieldsToUpdate.map(({ originalField }) => originalField.recipientId),
++    );
+     await assertEnvelopeMutable(envelope, tx);
+ 
+     return await Promise.all(
+diff --git a/packages/lib/server-only/rate-limit/rate-limit.ts b/packages/lib/server-only/rate-limit/rate-limit.ts
+index 5263b0586..4bed5ea4f 100644
+--- a/packages/lib/server-only/rate-limit/rate-limit.ts
++++ b/packages/lib/server-only/rate-limit/rate-limit.ts
+@@ -1,5 +1,6 @@
+ import { prisma } from '@documenso/prisma';
+ 
++import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { logger } from '../../utils/logger';
+ 
+ type WindowUnit = 's' | 'm' | 'h' | 'd';
+@@ -10,6 +11,8 @@ type RateLimitConfig = {
+   max: number;
+   globalMax?: number;
+   window: WindowStr;
++  /** Refuse verification when the attempt counters cannot be persisted. */
++  failClosed?: boolean;
+ };
+ 
+ type CheckParams = {
+@@ -179,6 +182,19 @@ export const createRateLimit = (config: RateLimitConfig) => {
+           reset,
+         };
+       } catch (error) {
++        if (config.failClosed) {
++          logger.error({
++            msg: 'Rate limit check failed, refusing verification',
++            action: config.action,
++            error,
++          });
++
++          throw new AppError(AppErrorCode.UNKNOWN_ERROR, {
++            message: 'Verification temporarily unavailable, please try again later.',
++            statusCode: 503,
++          });
++        }
++
+         // Fail-open: if the rate limit DB query fails, allow the request through.
+         logger.error({
+           msg: 'Rate limit check failed, failing open',
+diff --git a/packages/lib/server-only/rate-limit/rate-limits.ts b/packages/lib/server-only/rate-limit/rate-limits.ts
+index dcd4256e9..ac1b7580b 100644
+--- a/packages/lib/server-only/rate-limit/rate-limits.ts
++++ b/packages/lib/server-only/rate-limit/rate-limits.ts
+@@ -92,6 +92,17 @@ export const updatePasswordRateLimit = createRateLimit({
+   window: '15m',
+ });
+ 
++/**
++ * Bounds guessing of the 2FA code that a recipient enters to complete a document.
++ */
++export const verifyAccess2FACodeRateLimit = createRateLimit({
++  action: 'recipient.verify-access-2fa-code',
++  failClosed: true,
++  max: 5,
++  globalMax: 50,
++  window: '15m',
++});
++
+ export const reportSenderRateLimit = createRateLimit({
+   action: 'recipient.report-sender',
+   max: 1,
+diff --git a/packages/lib/server-only/recipient/create-envelope-recipients.ts b/packages/lib/server-only/recipient/create-envelope-recipients.ts
+index e54acba77..7264a4f34 100644
+--- a/packages/lib/server-only/recipient/create-envelope-recipients.ts
++++ b/packages/lib/server-only/recipient/create-envelope-recipients.ts
+@@ -6,12 +6,12 @@ import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-
+ import { createRecipientAuthOptions } from '@documenso/lib/utils/document-auth';
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType, RecipientRole, SendStatus, SigningStatus } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import type { EnvelopeIdOptions } from '../../utils/envelope';
+ import { mapRecipientToLegacyRecipient } from '../../utils/recipients';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelope } from '../envelope/lock-envelope';
+ import { assertCompatibleRecipientGrouping } from '../signature-level/assert-compatible-recipient-grouping';
+ import { assertCompatibleRecipientRole } from '../signature-level/assert-compatible-recipient-role';
+ import { assignOmittedRecipientSigningOrders } from './assign-omitted-recipient-signing-orders';
+@@ -94,7 +94,7 @@ export const createEnvelopeRecipients = async ({
+ 
+   const createdRecipients = await prisma.$transaction(async (tx) => {
+     // Lock the envelope so concurrent additions allocate distinct signing orders.
+-    await tx.$queryRaw`SELECT "id" FROM "Envelope" WHERE "id" = ${envelope.id} FOR UPDATE`;
++    await lockEnvelope(tx, envelope.id);
+ 
+     await assertEnvelopeMutable(envelope, tx);
+ 
+diff --git a/packages/lib/server-only/recipient/delete-envelope-recipient.ts b/packages/lib/server-only/recipient/delete-envelope-recipient.ts
+index e2e99feed..08f392341 100644
+--- a/packages/lib/server-only/recipient/delete-envelope-recipient.ts
++++ b/packages/lib/server-only/recipient/delete-envelope-recipient.ts
+@@ -2,7 +2,6 @@ import { DOCUMENT_AUDIT_LOG_TYPE } from '@documenso/lib/types/document-audit-log
+ import type { ApiRequestMetadata } from '@documenso/lib/universal/extract-request-metadata';
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType, RecipientRole, SendStatus } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { jobs } from '../../jobs/client';
+ import { extractDerivedDocumentEmailSettings } from '../../types/document-email';
+@@ -11,6 +10,7 @@ import { canRecipientBeModified, isRecipientEmailValidForSending } from '../../u
+ import { buildTeamWhereQuery } from '../../utils/teams';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ 
+ export interface DeleteEnvelopeRecipientOptions {
+   userId: number;
+@@ -104,6 +104,7 @@ export const deleteEnvelopeRecipient = async ({
+   });
+ 
+   const deletedRecipient = await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(tx, envelope.id, [recipientToDelete.id]);
+     await assertEnvelopeMutable(envelope, tx);
+ 
+     if (envelope.type === EnvelopeType.DOCUMENT) {
+diff --git a/packages/lib/server-only/recipient/set-document-recipients.ts b/packages/lib/server-only/recipient/set-document-recipients.ts
+index 0d7f753c8..795b5b9e8 100644
+--- a/packages/lib/server-only/recipient/set-document-recipients.ts
++++ b/packages/lib/server-only/recipient/set-document-recipients.ts
+@@ -9,7 +9,6 @@ import { prisma } from '@documenso/prisma';
+ import type { Recipient } from '@prisma/client';
+ import { EnvelopeType, RecipientRole, SendStatus, SigningStatus } from '@prisma/client';
+ import { isDeepEqual } from 'remeda';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { jobs } from '../../jobs/client';
+ import { extractDerivedDocumentEmailSettings } from '../../types/document-email';
+@@ -17,6 +16,7 @@ import { type EnvelopeIdOptions, mapSecondaryIdToDocumentId } from '../../utils/
+ import { canRecipientBeModified, isRecipientEmailValidForSending } from '../../utils/recipients';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ import { assertCompatibleRecipientGrouping } from '../signature-level/assert-compatible-recipient-grouping';
+ import { assertCompatibleRecipientRole } from '../signature-level/assert-compatible-recipient-role';
+ import { resolveReplacedRecipientSigningOrders } from './assign-omitted-recipient-signing-orders';
+@@ -143,6 +143,14 @@ export const setDocumentRecipients = async ({
+   });
+ 
+   const persistedRecipients = await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(tx, envelope.id, [
++      ...linkedRecipients.flatMap((recipient) =>
++        recipient._persisted && hasRecipientBeenChanged(recipient._persisted, recipient)
++          ? [recipient._persisted.id]
++          : [],
++      ),
++      ...removedRecipients.map((recipient) => recipient.id),
++    ]);
+     await assertEnvelopeMutable(envelope, tx);
+ 
+     return await Promise.all(
+@@ -256,6 +264,12 @@ export const setDocumentRecipients = async ({
+ 
+   if (removedRecipients.length > 0) {
+     await prisma.$transaction(async (tx) => {
++      await lockEnvelopeForAuthoring(
++        tx,
++        envelope.id,
++        removedRecipients.map((recipient) => recipient.id),
++      );
++
+       await tx.recipient.deleteMany({
+         where: {
+           id: {
+diff --git a/packages/lib/server-only/recipient/update-envelope-recipients.ts b/packages/lib/server-only/recipient/update-envelope-recipients.ts
+index 63eb5fdbe..952062ecf 100644
+--- a/packages/lib/server-only/recipient/update-envelope-recipients.ts
++++ b/packages/lib/server-only/recipient/update-envelope-recipients.ts
+@@ -6,7 +6,6 @@ import { createDocumentAuditLogData, diffRecipientChanges } from '@documenso/lib
+ import { createRecipientAuthOptions } from '@documenso/lib/utils/document-auth';
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType, RecipientRole, SendStatus, SigningStatus } from '@prisma/client';
+-
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { extractLegacyIds } from '../../universal/id';
+ import type { EnvelopeIdOptions } from '../../utils/envelope';
+@@ -14,6 +13,7 @@ import { mapFieldToLegacyField } from '../../utils/fields';
+ import { canRecipientBeModified } from '../../utils/recipients';
+ import { assertEnvelopeMutable } from '../envelope/assert-envelope-mutable';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '../envelope/lock-envelope-for-authoring';
+ import { assertCompatibleRecipientGrouping } from '../signature-level/assert-compatible-recipient-grouping';
+ import { assertCompatibleRecipientRole } from '../signature-level/assert-compatible-recipient-role';
+ 
+@@ -140,6 +140,11 @@ export const updateEnvelopeRecipients = async ({
+   });
+ 
+   const updatedRecipients = await prisma.$transaction(async (tx) => {
++    await lockEnvelopeForAuthoring(
++      tx,
++      envelope.id,
++      recipientsToUpdate.map(({ originalRecipient }) => originalRecipient.id),
++    );
+     await assertEnvelopeMutable(envelope, tx);
+ 
+     return await Promise.all(
+diff --git a/packages/lib/server-only/webhooks/assert-webhook-url.test.ts b/packages/lib/server-only/webhooks/assert-webhook-url.test.ts
+index 2b96cef22..2ca722d73 100644
+--- a/packages/lib/server-only/webhooks/assert-webhook-url.test.ts
++++ b/packages/lib/server-only/webhooks/assert-webhook-url.test.ts
+@@ -26,6 +26,13 @@ describe('assertNotPrivateUrl', () => {
+       await expect(assertNotPrivateUrl('http://192.168.1.1')).rejects.toThrow(AppError);
+     });
+ 
++    it('should throw for tailnet (100.64.0.0/10) addresses but not their public neighbours', async () => {
++      await expect(assertNotPrivateUrl('http://100.64.0.1')).rejects.toThrow(AppError);
++      await expect(assertNotPrivateUrl('http://100.127.255.254:8081')).rejects.toThrow(AppError);
++      await expect(assertNotPrivateUrl('http://100.63.0.1')).resolves.toBeUndefined();
++      await expect(assertNotPrivateUrl('http://100.128.0.1')).resolves.toBeUndefined();
++    });
++
+     it('should throw with WEBHOOK_INVALID_REQUEST error code', async () => {
+       try {
+         await assertNotPrivateUrl('http://localhost');
+@@ -88,10 +95,10 @@ describe('assertNotPrivateUrl', () => {
+   });
+ 
+   describe('DNS failure handling', () => {
+-    it('should silently allow when DNS lookup throws', async () => {
++    it('should refuse when DNS lookup throws', async () => {
+       const lookup = vi.fn().mockRejectedValue(new Error('ENOTFOUND'));
+ 
+-      await expect(assertNotPrivateUrl('https://nonexistent.example.com', { lookup })).resolves.toBeUndefined();
++      await expect(assertNotPrivateUrl('https://nonexistent.example.com', { lookup })).rejects.toThrow(AppError);
+     });
+ 
+     it('should re-throw AppError even within the catch block', async () => {
+@@ -100,12 +107,11 @@ describe('assertNotPrivateUrl', () => {
+       await expect(assertNotPrivateUrl('https://evil.example.com', { lookup })).rejects.toThrow(AppError);
+     });
+ 
+-    it('should silently allow when DNS lookup times out (returns null)', async () => {
++    it('should refuse when DNS lookup times out (returns null)', async () => {
+       const lookup = vi.fn().mockReturnValue(new Promise(() => {}));
+ 
+-      // withTimeout races the lookup against a 250ms timer and returns null
+-      // if the lookup doesn't settle in time, so the function returns early.
+-      await expect(assertNotPrivateUrl('https://slow.example.com', { lookup })).resolves.toBeUndefined();
++      // A slow answer must not skip the check: the hostname's owner controls the delay.
++      await expect(assertNotPrivateUrl('https://slow.example.com', { lookup })).rejects.toThrow(AppError);
+     }, 10_000);
+   });
+ });
+diff --git a/packages/lib/server-only/webhooks/assert-webhook-url.ts b/packages/lib/server-only/webhooks/assert-webhook-url.ts
+index b89e3d432..4a1c44809 100644
+--- a/packages/lib/server-only/webhooks/assert-webhook-url.ts
++++ b/packages/lib/server-only/webhooks/assert-webhook-url.ts
+@@ -7,7 +7,7 @@ import { isPrivateUrl } from './is-private-url';
+ 
+ const ZIpSchema = z.string().ip();
+ 
+-const WEBHOOK_DNS_LOOKUP_TIMEOUT_MS = 250;
++const WEBHOOK_DNS_LOOKUP_TIMEOUT_MS = 3_000;
+ 
+ type TLookupAddress = {
+   address: string;
+@@ -26,6 +26,8 @@ const normalizeHostname = (hostname: string) => hostname.toLowerCase().replace(/
+ 
+ const toAddressUrl = (address: string) => (address.includes(':') ? `http://[${address}]` : `http://${address}`);
+ 
++export const isPrivateAddress = (address: string) => isPrivateUrl(toAddressUrl(address));
++
+ /**
+  * Parse the NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS environment variable into
+  * a Set of lowercased hostnames/IPs that are allowed to resolve to private
+@@ -56,7 +58,7 @@ const WEBHOOK_SSRF_BYPASS_HOSTS = webhookSSRFBypassHosts();
+  * list. Matches against URL.hostname which covers both DNS names and raw IP
+  * addresses uniformly.
+  */
+-const isBypassedHost = (url: string): boolean => {
++export const isBypassedHost = (url: string): boolean => {
+   if (WEBHOOK_SSRF_BYPASS_HOSTS.size === 0) {
+     return false;
+   }
+@@ -77,9 +79,11 @@ const isBypassedHost = (url: string): boolean => {
+  * NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS skip all checks.
+  *
+  * This is best-effort, non-exhaustive SSRF defence, NOT a complete mitigation.
+- * It does not cover DNS rebinding (the resolved address can change between this
+- * check and the actual request), obscure IP encodings, or every IPv6 form, and
+- * it fails open on lookup errors/timeouts (see the catch below). Network-level
++ * It does not cover obscure IP encodings or every IPv6 form. DNS rebinding (the
++ * address changing between this check and the request) is covered where the
++ * request is made, in `sendWebhookRequest`.
++ * TDPdf fork: it fails CLOSED on lookup errors/timeouts, because whoever owns
++ * the hostname decides how slowly its DNS answers. Network-level
+  * SSRF protection (firewall/egress rules, blocking internal services and cloud
+  * metadata endpoints) remains the responsibility of the deployment.
+  */
+@@ -117,12 +121,14 @@ export const assertNotPrivateUrl = async (
+     );
+ 
+     if (!lookupResult) {
+-      return;
++      throw new AppError(AppErrorCode.WEBHOOK_INVALID_REQUEST, {
++        message: 'Webhook URL could not be resolved in time',
++      });
+     }
+ 
+     const addresses = Array.isArray(lookupResult) ? lookupResult : [lookupResult];
+ 
+-    if (addresses.some(({ address }) => isPrivateUrl(toAddressUrl(address)))) {
++    if (addresses.some(({ address }) => isPrivateAddress(address))) {
+       throw new AppError(AppErrorCode.WEBHOOK_INVALID_REQUEST, {
+         message: 'Webhook URL resolves to a private or loopback address',
+       });
+@@ -132,6 +138,8 @@ export const assertNotPrivateUrl = async (
+       throw err;
+     }
+ 
+-    return;
++    throw new AppError(AppErrorCode.WEBHOOK_INVALID_REQUEST, {
++      message: 'Webhook URL could not be resolved',
++    });
+   }
+ };
+diff --git a/packages/lib/server-only/webhooks/execute-webhook-call.ts b/packages/lib/server-only/webhooks/execute-webhook-call.ts
+index c0c505f79..20eb1cbd9 100644
+--- a/packages/lib/server-only/webhooks/execute-webhook-call.ts
++++ b/packages/lib/server-only/webhooks/execute-webhook-call.ts
+@@ -1,7 +1,8 @@
+ import type { Prisma } from '@prisma/client';
+ 
+-import { fetchWithTimeout } from '../../utils/timeout';
+ import { assertNotPrivateUrl } from './assert-webhook-url';
++import { readWebhookResponseBody } from './read-webhook-response-body';
++import { sendWebhookRequest } from './send-webhook-request';
+ 
+ const WEBHOOK_TIMEOUT_MS = 10_000;
+ 
+@@ -12,14 +13,6 @@ export type WebhookCallResult = {
+   responseHeaders: Record<string, string>;
+ };
+ 
+-const parseBody = (text: string): Prisma.InputJsonValue => {
+-  try {
+-    return JSON.parse(text);
+-  } catch {
+-    return text;
+-  }
+-};
+-
+ export const executeWebhookCall = async (options: {
+   url: string;
+   body: unknown;
+@@ -30,10 +23,8 @@ export const executeWebhookCall = async (options: {
+   try {
+     await assertNotPrivateUrl(url);
+ 
+-    const response = await fetchWithTimeout(url, {
+-      method: 'POST',
++    const response = await sendWebhookRequest(url, {
+       body: JSON.stringify(body),
+-      redirect: 'manual',
+       timeoutMs: WEBHOOK_TIMEOUT_MS,
+       headers: {
+         'Content-Type': 'application/json',
+@@ -41,12 +32,10 @@ export const executeWebhookCall = async (options: {
+       },
+     });
+ 
+-    const text = await response.text();
+-
+     return {
+       success: response.ok,
+       responseCode: response.status,
+-      responseBody: parseBody(text),
++      responseBody: await readWebhookResponseBody(response, { timeoutMs: WEBHOOK_TIMEOUT_MS }),
+       responseHeaders: Object.fromEntries(response.headers.entries()),
+     };
+   } catch (err) {
+diff --git a/packages/lib/server-only/webhooks/is-private-url.ts b/packages/lib/server-only/webhooks/is-private-url.ts
+index c75966792..1f93165a0 100644
+--- a/packages/lib/server-only/webhooks/is-private-url.ts
++++ b/packages/lib/server-only/webhooks/is-private-url.ts
+@@ -60,6 +60,15 @@ export const isPrivateUrl = (url: string): boolean => {
+       return true;
+     }
+ 
++    // 100.64.0.0/10: carrier-grade NAT, and every Tailscale address (TDPdf fork: the host is on a tailnet).
++    if (normalizedHost.startsWith('100.')) {
++      const second = parseInt(normalizedHost.split('.')[1], 10);
++
++      if (second >= 64 && second <= 127) {
++        return true;
++      }
++    }
++
+     // 172.16.0.0/12
+     if (normalizedHost.startsWith('172.')) {
+       const second = parseInt(normalizedHost.split('.')[1], 10);
+diff --git a/packages/lib/server-only/webhooks/read-webhook-response-body.test.ts b/packages/lib/server-only/webhooks/read-webhook-response-body.test.ts
+new file mode 100644
+index 000000000..b06616973
+--- /dev/null
++++ b/packages/lib/server-only/webhooks/read-webhook-response-body.test.ts
+@@ -0,0 +1,39 @@
++import { describe, expect, it } from 'vitest';
++
++import { readWebhookResponseBody, WEBHOOK_RESPONSE_BODY_MAX_BYTES } from './read-webhook-response-body';
++
++const read = async (response: Response) => await readWebhookResponseBody(response, { timeoutMs: 1000 });
++
++describe('readWebhookResponseBody', () => {
++  it('parses a JSON body and keeps any other body as text', async () => {
++    expect(await read(new Response('{"received":true}'))).toEqual({ received: true });
++    expect(await read(new Response('OK'))).toBe('OK');
++    expect(await read(new Response(null))).toBe('');
++  });
++
++  it('keeps a body of exactly the limit whole', async () => {
++    const body = 'a'.repeat(WEBHOOK_RESPONSE_BODY_MAX_BYTES);
++
++    expect(await read(new Response(body))).toBe(body);
++  });
++
++  it('stops reading a body larger than the limit', async () => {
++    const result = await read(new Response('a'.repeat(WEBHOOK_RESPONSE_BODY_MAX_BYTES * 4)));
++
++    expect(result).toBe(
++      `${'a'.repeat(WEBHOOK_RESPONSE_BODY_MAX_BYTES)}\n\n[Truncated: the response was larger than 64 KB]`,
++    );
++  });
++
++  it('stops waiting for a body that does not finish in time', async () => {
++    const stream = new ReadableStream<Uint8Array>({
++      start: (controller) => {
++        controller.enqueue(new TextEncoder().encode('partial'));
++      },
++    });
++
++    const result = await readWebhookResponseBody(new Response(stream), { timeoutMs: 50 });
++
++    expect(result).toBe('partial\n\n[Truncated: the response did not finish within the timeout]');
++  });
++});
+diff --git a/packages/lib/server-only/webhooks/read-webhook-response-body.ts b/packages/lib/server-only/webhooks/read-webhook-response-body.ts
+new file mode 100644
+index 000000000..f3ac9f75b
+--- /dev/null
++++ b/packages/lib/server-only/webhooks/read-webhook-response-body.ts
+@@ -0,0 +1,84 @@
++import type { Prisma } from '@prisma/client';
++
++import { withTimeout } from '../../utils/timeout';
++
++/**
++ * Receivers answer a webhook with a status and a short body. Anything longer only bloats the webhook logs,
++ * which keep every call with no cleanup, and the memory of the server that reads it.
++ */
++export const WEBHOOK_RESPONSE_BODY_MAX_BYTES = 64 * 1024;
++
++export type ReadWebhookResponseBodyOptions = {
++  /**
++   * `fetch` stops timing once the headers arrive, so a receiver that sends the body slowly is cut off here.
++   */
++  timeoutMs: number;
++};
++
++/**
++ * Read the response body of a webhook call for the webhook logs.
++ *
++ * A JSON body is returned parsed. A body that is cut short cannot be parsed, so it is returned as text with a note.
++ */
++export const readWebhookResponseBody = async (
++  response: Response,
++  { timeoutMs }: ReadWebhookResponseBodyOptions,
++): Promise<Prisma.InputJsonValue> => {
++  if (!response.body) {
++    return '';
++  }
++
++  const reader = response.body.getReader();
++  const decoder = new TextDecoder();
++  const deadline = Date.now() + timeoutMs;
++
++  let text = '';
++  let byteCount = 0;
++  let truncation: 'size' | 'time' | null = null;
++
++  while (!truncation) {
++    const result = await withTimeout(reader.read(), Math.max(deadline - Date.now(), 0));
++
++    if (!result) {
++      truncation = 'time';
++      break;
++    }
++
++    if (result.done) {
++      break;
++    }
++
++    const room = WEBHOOK_RESPONSE_BODY_MAX_BYTES - byteCount;
++
++    if (result.value.byteLength > room) {
++      text += decoder.decode(result.value.subarray(0, room), { stream: true });
++      truncation = 'size';
++      break;
++    }
++
++    byteCount += result.value.byteLength;
++    text += decoder.decode(result.value, { stream: true });
++  }
++
++  text += decoder.decode();
++
++  if (truncation) {
++    reader.cancel().catch(() => undefined);
++  }
++
++  if (truncation === 'size') {
++    return `${text}\n\n[Truncated: the response was larger than ${WEBHOOK_RESPONSE_BODY_MAX_BYTES / 1024} KB]`;
++  }
++
++  if (truncation === 'time') {
++    return `${text}\n\n[Truncated: the response did not finish within the timeout]`;
++  }
++
++  try {
++    const json: Prisma.InputJsonValue | null = JSON.parse(text);
++
++    return json ?? text;
++  } catch {
++    return text;
++  }
++};
+diff --git a/packages/lib/server-only/webhooks/send-webhook-request.test.ts b/packages/lib/server-only/webhooks/send-webhook-request.test.ts
+new file mode 100644
+index 000000000..967c0a036
+--- /dev/null
++++ b/packages/lib/server-only/webhooks/send-webhook-request.test.ts
+@@ -0,0 +1,118 @@
++import type { LookupAddress } from 'node:dns';
++import http from 'node:http';
++import type { AddressInfo } from 'node:net';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++
++import { sendWebhookRequest } from './send-webhook-request';
++
++const answers = (address: string) =>
++  ((_host: string, _options: unknown, callback: (err: null, addresses: LookupAddress[]) => void) =>
++    callback(null, [{ address, family: 4 }])) as never;
++
++let server: http.Server | undefined;
++
++const listen = async (handler: http.RequestListener) => {
++  server = http.createServer(handler);
++  await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
++
++  return (server.address() as AddressInfo).port;
++};
++
++afterEach(() => {
++  server?.closeAllConnections();
++  server?.close();
++  vi.unstubAllEnvs();
++  vi.resetModules();
++});
++
++const options = { body: '{"a":"é"}', headers: { 'X-Documenso-Secret': 's' }, timeoutMs: 1000 };
++
++describe('sendWebhookRequest', () => {
++  it('refuses a name that resolves to a private address when connecting', async () => {
++    const received = vi.fn();
++    const port = await listen((_req, res) => {
++      received();
++      res.end();
++    });
++
++    for (const address of ['127.0.0.1', '100.100.1.1']) {
++      await expect(
++        sendWebhookRequest(`http://rebind.example:${port}/`, { ...options, resolve: answers(address) }),
++      ).rejects.toThrow('private or loopback');
++    }
++
++    expect(received).not.toHaveBeenCalled();
++  });
++
++  it('posts the body, does not follow redirects, and handles an empty answer', async () => {
++    vi.stubEnv('NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS', 'allowed.example');
++    vi.resetModules();
++    const { sendWebhookRequest: send } = await import('./send-webhook-request');
++
++    const bodies: string[] = [];
++    const port = await listen((req, res) => {
++      let body = '';
++      req.on('data', (chunk) => (body += chunk));
++      req.on('end', () => {
++        bodies.push(`${req.method} ${req.headers['x-documenso-secret']} ${body}`);
++
++        if (req.url === '/redirect') {
++          res.writeHead(302, { Location: '/ok', 'Set-Cookie': ['a=1', 'b=2'] }).end('moved');
++        } else {
++          res.writeHead(204).end();
++        }
++      });
++    });
++    const to = (path: string) =>
++      send(`http://allowed.example:${port}${path}`, { ...options, resolve: answers('127.0.0.1') });
++
++    const redirect = await to('/redirect');
++    expect([redirect.status, await redirect.text()]).toEqual([302, 'moved']);
++    expect((await to('/empty')).status).toBe(204);
++    expect(bodies).toEqual(['POST s {"a":"é"}', 'POST s {"a":"é"}']);
++  });
++
++  it('gives up on a receiver that never answers', async () => {
++    vi.stubEnv('NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS', 'allowed.example');
++    vi.resetModules();
++    const { sendWebhookRequest: send } = await import('./send-webhook-request');
++    const port = await listen(() => undefined);
++
++    await expect(
++      send(`http://allowed.example:${port}/`, { ...options, timeoutMs: 100, resolve: answers('127.0.0.1') }),
++    ).rejects.toThrow('timed out after 100ms');
++  });
++
++  it('settles when the receiver switches protocols or hangs up', async () => {
++    vi.stubEnv('NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS', 'allowed.example');
++    vi.resetModules();
++    const { sendWebhookRequest: send } = await import('./send-webhook-request');
++    const port = await listen((req, res) => {
++      if (req.url === '/upgrade') {
++        res.socket?.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n');
++      } else {
++        res.socket?.destroy();
++      }
++    });
++
++    for (const path of ['/upgrade', '/hangup']) {
++      await expect(
++        send(`http://allowed.example:${port}${path}`, { ...options, resolve: answers('127.0.0.1') }),
++      ).rejects.toThrow();
++    }
++  });
++
++  it('reads a slow body to the end and says who is calling', async () => {
++    vi.stubEnv('NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS', 'allowed.example');
++    vi.resetModules();
++    const { sendWebhookRequest: send } = await import('./send-webhook-request');
++    const port = await listen((req, res) => {
++      res.write(`${req.headers['user-agent']} `);
++      setTimeout(() => res.end('done'), 1300);
++    });
++
++    const response = await send(`http://allowed.example:${port}/`, { ...options, resolve: answers('127.0.0.1') });
++
++    expect(await response.text()).toBe('node done');
++  });
++});
+diff --git a/packages/lib/server-only/webhooks/send-webhook-request.ts b/packages/lib/server-only/webhooks/send-webhook-request.ts
+new file mode 100644
+index 000000000..7285a976b
+--- /dev/null
++++ b/packages/lib/server-only/webhooks/send-webhook-request.ts
+@@ -0,0 +1,118 @@
++import { type LookupAddress, lookup } from 'node:dns';
++import http from 'node:http';
++import https from 'node:https';
++import type { LookupFunction } from 'node:net';
++import { Readable } from 'node:stream';
++
++import { AppError, AppErrorCode } from '../../errors/app-error';
++import { isBypassedHost, isPrivateAddress } from './assert-webhook-url';
++
++type SendWebhookRequestOptions = {
++  body: string;
++  headers: Record<string, string>;
++  /** How long the receiver has to answer with its headers. */
++  timeoutMs: number;
++  /** Only for tests. */
++  resolve?: typeof lookup;
++};
++
++const STATUS_WITHOUT_BODY = [204, 205, 304];
++
++/**
++ * TDPdf fork: posts a webhook and refuses a private address at the moment of connecting.
++ *
++ * `fetch` looks the name up again after `assertNotPrivateUrl` has checked it, so a hostname that changes its answer in
++ * between (DNS rebinding) could reach this host or its private network. Here the address that is checked is the one used.
++ * Redirects are never followed.
++ */
++export const sendWebhookRequest = async (
++  url: string,
++  { body, headers, timeoutMs, resolve = lookup }: SendWebhookRequestOptions,
++): Promise<Response> => {
++  const target = new URL(url);
++  const isBypassed = isBypassedHost(url);
++
++  const checkedLookup: LookupFunction = (hostname, options, callback) => {
++    resolve(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
++      if (err) {
++        return callback(err, []);
++      }
++
++      if (addresses.length === 0 || (!isBypassed && addresses.some(({ address }) => isPrivateAddress(address)))) {
++        return callback(
++          new AppError(AppErrorCode.WEBHOOK_INVALID_REQUEST, {
++            message: 'Webhook URL resolves to a private or loopback address',
++          }),
++          [],
++        );
++      }
++
++      return options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family);
++    });
++  };
++
++  return await new Promise<Response>((onResponse, onError) => {
++    const request = (target.protocol === 'https:' ? https : http).request(
++      target,
++      {
++        method: 'POST',
++        // `fetch` sent the first two. Some receivers refuse a request without them.
++        headers: {
++          'User-Agent': 'node',
++          Accept: '*/*',
++          ...headers,
++          'Content-Length': String(Buffer.byteLength(body)),
++        },
++        lookup: checkedLookup,
++        // A pooled connection would skip the lookup, and so the check.
++        agent: false,
++      },
++      (response) => {
++        clearTimeout(timer);
++
++        // The reader may stop early (size or time limit), which ends the connection with an error nobody needs.
++        response.on('error', () => undefined);
++
++        const status = response.statusCode ?? 0;
++        const hasBody = !STATUS_WITHOUT_BODY.includes(status);
++
++        if (!hasBody) {
++          response.resume();
++        }
++
++        try {
++          onResponse(
++            new Response(hasBody ? (Readable.toWeb(response) as ReadableStream<Uint8Array>) : null, {
++              status,
++              headers: Object.entries(response.headers).flatMap(([name, value]) =>
++                [value ?? []].flat().map((entry): [string, string] => [name, entry]),
++              ),
++            }),
++          );
++        } catch (err) {
++          request.destroy();
++          onError(err);
++        }
++      },
++    );
++
++    // Settles first: destroying a request whose socket is already gone emits nothing.
++    const fail = (err: Error) => {
++      clearTimeout(timer);
++      onError(err);
++      request.destroy();
++    };
++
++    const timer = setTimeout(() => fail(new Error(`Request timed out after ${timeoutMs}ms`)), timeoutMs);
++
++    request.on('error', fail);
++    request.on('upgrade', (_response, socket) => {
++      socket.destroy();
++      fail(new Error('The receiver tried to switch protocols'));
++    });
++    // Also fires after a normal answer, when the promise is already settled and `fail` changes nothing.
++    request.on('close', () => fail(new Error('The connection closed without an answer')));
++
++    request.end(body);
++  });
++};
+diff --git a/packages/lib/universal/get-ip-address.test.ts b/packages/lib/universal/get-ip-address.test.ts
+new file mode 100644
+index 000000000..a975e34ed
+--- /dev/null
++++ b/packages/lib/universal/get-ip-address.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, it } from 'vitest';
++
++import { getIpAddress } from './get-ip-address';
++
++const request = (headers: Record<string, string>) => new Request('http://localhost/', { headers });
++
++describe('getIpAddress', () => {
++  it('uses the address Cloudflare saw, not one the client typed', () => {
++    const headers = {
++      'x-forwarded-for': '1.2.3.4, 198.51.100.7',
++      'x-real-ip': '1.2.3.4',
++      'cf-connecting-ip': '198.51.100.7',
++    };
++
++    expect(getIpAddress(request(headers))).toBe('198.51.100.7');
++  });
++
++  it('falls back to the forwarded headers without Cloudflare', () => {
++    expect(getIpAddress(request({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1' }))).toBe('203.0.113.9');
++    expect(() => getIpAddress(request({}))).toThrow();
++  });
++});
+diff --git a/packages/lib/universal/get-ip-address.ts b/packages/lib/universal/get-ip-address.ts
+index 8b838852b..4acebdf93 100644
+--- a/packages/lib/universal/get-ip-address.ts
++++ b/packages/lib/universal/get-ip-address.ts
+@@ -1,4 +1,13 @@
+ export const getIpAddress = (req: Request) => {
++  // TDPdf fork: the app is only reachable through a Cloudflare tunnel. Cloudflare always sets this header itself and
++  // refuses a client-sent one, whereas it APPENDS to a client-sent X-Forwarded-For, whose first entry is then whatever
++  // the client typed. Rate limits and the IP on the signing certificate both come from here.
++  const cloudflareIp = req.headers.get('cf-connecting-ip');
++
++  if (cloudflareIp) {
++    return cloudflareIp.trim();
++  }
++
+   // Check for forwarded headers first (common in proxy setups)
+   const forwarded = req.headers.get('x-forwarded-for');
+ 
+@@ -21,13 +30,6 @@ export const getIpAddress = (req: Request) => {
+     return clientIp;
+   }
+ 
+-  // Check for CF-Connecting-IP (Cloudflare)
+-  const cfConnectingIp = req.headers.get('cf-connecting-ip');
+-
+-  if (cfConnectingIp) {
+-    return cfConnectingIp;
+-  }
+-
+   // Check for True-Client-IP (Akamai and Cloudflare)
+   const trueClientIp = req.headers.get('true-client-ip');
+ 
+diff --git a/packages/trpc/server/envelope-router/envelope-fields/delete-envelope-field.ts b/packages/trpc/server/envelope-router/envelope-fields/delete-envelope-field.ts
+index 5ac157064..a5ccb09a3 100644
+--- a/packages/trpc/server/envelope-router/envelope-fields/delete-envelope-field.ts
++++ b/packages/trpc/server/envelope-router/envelope-fields/delete-envelope-field.ts
+@@ -1,11 +1,11 @@
+ import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
+ import { getEnvelopeWhereInput } from '@documenso/lib/server-only/envelope/get-envelope-by-id';
++import { lockEnvelopeForAuthoring } from '@documenso/lib/server-only/envelope/lock-envelope-for-authoring';
+ import { DOCUMENT_AUDIT_LOG_TYPE } from '@documenso/lib/types/document-audit-logs';
+ import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
+ import { canRecipientFieldsBeModified } from '@documenso/lib/utils/recipients';
+ import { prisma } from '@documenso/prisma';
+ import { EnvelopeType } from '@prisma/client';
+-
+ import { ZGenericSuccessResponse } from '../../schema';
+ import { authenticatedProcedure } from '../../trpc';
+ import {
+@@ -89,6 +89,8 @@ export const deleteEnvelopeFieldRoute = authenticatedProcedure
+     }
+ 
+     await prisma.$transaction(async (tx) => {
++      await lockEnvelopeForAuthoring(tx, envelope.id, [recipientWithFields.id]);
++
+       const deletedField = await tx.field.delete({
+         where: {
+           id: fieldToDelete.id,
+diff --git a/packages/trpc/server/envelope-router/sign-envelope-field.ts b/packages/trpc/server/envelope-router/sign-envelope-field.ts
+index 333355a11..049e18420 100644
+--- a/packages/trpc/server/envelope-router/sign-envelope-field.ts
++++ b/packages/trpc/server/envelope-router/sign-envelope-field.ts
+@@ -1,6 +1,8 @@
+ import { isBase64Image } from '@documenso/lib/constants/signatures';
+ import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
++import { assertRecipientHasAccess } from '@documenso/lib/server-only/document/assert-recipient-has-access';
+ import { validateFieldAuth } from '@documenso/lib/server-only/document/validate-field-auth';
++import { lockFieldForSigning } from '@documenso/lib/server-only/field/lock-field-for-signing';
+ import { assertSenderNotDisabled } from '@documenso/lib/server-only/user/assert-user-not-disabled';
+ import { DOCUMENT_AUDIT_LOG_TYPE } from '@documenso/lib/types/document-audit-logs';
+ import { createDocumentAuditLogData } from '@documenso/lib/utils/document-audit-logs';
+@@ -10,7 +12,6 @@ import { assertRecipientNotExpired } from '@documenso/lib/utils/recipients';
+ import { prisma } from '@documenso/prisma';
+ import { DocumentStatus, FieldType, RecipientRole, SigningStatus } from '@prisma/client';
+ import { match } from 'ts-pattern';
+-
+ import { procedure } from '../trpc';
+ import { ZSignEnvelopeFieldRequestSchema, ZSignEnvelopeFieldResponseSchema } from './sign-envelope-field.types';
+ 
+@@ -114,6 +115,9 @@ export const signEnvelopeFieldRoute = procedure
+       });
+     }
+ 
++    // TDPdf fork: the signing page checks access when it loads; the action has to check it too.
++    await assertRecipientHasAccess({ envelope, recipient, userId: user?.id });
++
+     if (field.fieldMeta?.readOnly) {
+       throw new AppError(AppErrorCode.INVALID_REQUEST, {
+         message: `Field ${fieldId} is read only`,
+@@ -130,6 +134,8 @@ export const signEnvelopeFieldRoute = procedure
+     // Early return for uninserting fields.
+     if (!insertionValues.inserted) {
+       return await prisma.$transaction(async (tx) => {
++        await lockFieldForSigning(tx, { envelopeId: envelope.id, fieldId: field.id, recipientId: recipient.id });
++
+         const updatedField = await tx.field.update({
+           where: {
+             id: field.id,
+@@ -199,6 +205,8 @@ export const signEnvelopeFieldRoute = procedure
+     }
+ 
+     return await prisma.$transaction(async (tx) => {
++      await lockFieldForSigning(tx, { envelopeId: envelope.id, fieldId: field.id, recipientId: recipient.id });
++
+       const updatedField = await tx.field.update({
+         where: {
+           id: field.id,
+diff --git a/packages/trpc/server/field-router/router.ts b/packages/trpc/server/field-router/router.ts
+index 2028c37f6..b4a3af09e 100644
+--- a/packages/trpc/server/field-router/router.ts
++++ b/packages/trpc/server/field-router/router.ts
+@@ -665,6 +665,7 @@ export const fieldRouter = router({
+         return await removeSignedFieldWithToken({
+           token,
+           fieldId,
++          userId: ctx.user?.id,
+           requestMetadata: ctx.metadata.requestMetadata,
+         });
+       } catch (err) {
+diff --git a/packages/trpc/server/recipient-router/router.ts b/packages/trpc/server/recipient-router/router.ts
+index 76d6fd195..74017cc8b 100644
+--- a/packages/trpc/server/recipient-router/router.ts
++++ b/packages/trpc/server/recipient-router/router.ts
+@@ -692,6 +692,7 @@ export const recipientRouter = router({
+         id: documentId,
+       },
+       reason,
++      userId: ctx.user?.id,
+       requestMetadata: ctx.metadata.requestMetadata,
+     });
+   }),

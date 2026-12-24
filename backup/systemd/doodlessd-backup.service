@@ -1,7 +1,7 @@
 # The daily backup. Triggered by doodlessd-backup.timer, never enabled itself.
 [Unit]
 Description=doodlessd whole-host backup (restic)
-Documentation=https://github.com/doodlemania2/documenso/blob/main/backup/README.md
+Documentation=https://github.com/The-Doodle-Project/documenso/blob/main/backup/README.md
 # The job shells into running containers to take pg_dumpall, so the docker
 # daemon has to be up first. Wants= not Requires=: if docker is broken the
 # backup should still run and back up the FILES, and warn about the databases

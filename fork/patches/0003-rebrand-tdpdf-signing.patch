@@ -32226,7 +32226,7 @@ index 000000000..42ac74605
 +export const BRAND_NOREPLY_EMAIL = 'noreply@tdpdf.com';
 +
 +/** The corresponding source of the version this instance runs (AGPL-3.0 section 13). */
-+export const BRAND_SOURCE_URL = 'https://github.com/doodlemania2/documenso';
++export const BRAND_SOURCE_URL = 'https://github.com/The-Doodle-Project/documenso';
 +
 +export const UPSTREAM_NAME = 'Documenso';
 +

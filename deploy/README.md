@@ -58,6 +58,9 @@ Adopting a new upstream release is a decision for the maintainer, not a routine 
 digest, waits for the container to be healthy, and restores the old files if it is not. A rollback does not undo
 migrations; restore the dump first if the schema changed.
 
+`predeploy/` keeps at most 5 dumps. A dump is deleted after 30 days; the newest one stays until it is 45 days old.
+`deploy.sh prune` does only this cleanup. Run it daily as root, because a deploy is the only other thing that does it.
+
 Use `docker compose down`, never `down -v`: the `-v` option deletes the database volume.
 
 ## How a deploy reaches the server

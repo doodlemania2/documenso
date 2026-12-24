@@ -159,6 +159,8 @@ jobs:
         run: python3 -m unittest discover -s tests/signoz -v
       - name: Check the presence feature list
         run: python3 -m unittest discover -s tests/presence -v
+      - name: Test the pre-deploy dump cleanup
+        run: python3 -m unittest discover -s tests/deploy -v
 
   python-sandbox:
     <<: *python

@@ -52,7 +52,9 @@ version always matches the server.
 | `doodlessd-backup.timer` | daily, early morning UTC | dump, stage, `restic backup` |
 | `doodlessd-prune.timer` | weekly | `restic forget --prune`, then `restic check --read-data-subset=5%` |
 
-Retention is 14 daily, 8 weekly, 12 monthly and 3 yearly snapshots. Both timers are persistent, so a run missed
+Retention is 14 daily and 4 weekly snapshots, with no monthly or yearly ones: deleted data must be gone from every
+backup within 90 days (TDP-1557). Snapshots are grouped by host only, so a changed path list leaves no old group behind.
+Both timers are persistent, so a run missed
 while the host was down happens at the next start. Prune is a separate unit so a slow prune never delays a backup.
 
 ## Noticing a failure

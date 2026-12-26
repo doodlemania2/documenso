@@ -65,7 +65,7 @@ docker build ${BUILD_EXTRA_ARGS:-} \
   --file "$WORK/src/docker/Dockerfile" \
   --build-arg NEXT_PRIVATE_TELEMETRY_KEY= \
   --build-arg NEXT_PRIVATE_TELEMETRY_HOST= \
-  --label "org.opencontainers.image.source=https://github.com/doodlemania2/documenso" \
+  --label "org.opencontainers.image.source=https://github.com/The-Doodle-Project/documenso" \
   --label "org.opencontainers.image.version=$IMAGE_TAG" \
   --label "org.opencontainers.image.revision=$UPSTREAM_COMMIT" \
   --label "org.opencontainers.image.licenses=AGPL-3.0" \

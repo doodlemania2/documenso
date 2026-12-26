@@ -150,3 +150,11 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 - **Key measures** (`fork/patches/0013-key-measures.patch`): `documenso.documents.sent`, `.signed`, `.stuck`, `documenso.mail.sent`
   and `documenso.cert.not_after`, sent through the sidecar. Counts and times only.
 - **Backup**: the telemetry key no longer appears in the process list while `backup/lib-otlp.sh` runs `curl`.
+
+## 2026-12-25 — against v2.23.1 (`24f5841736c0687df0be7932a356e727812e734a`)
+
+- **A PDF is deleted with its document** (`fork/patches/0014-delete-pdf-with-document.patch`). Image tag `v2.23.1-tdp.3`. One database
+  migration. Deleting a draft, pending document, template, team or user now also deletes the stored PDFs, and storing a new version
+  of a PDF (sending, sealing, replacing) deletes the earlier one. Completed documents keep their PDF, as before,
+  and re-sealing one keeps the earlier signed PDF.
+- The source link points at the repository's new address, `github.com/The-Doodle-Project/documenso` (patch 0003).

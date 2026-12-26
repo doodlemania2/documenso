@@ -43,9 +43,9 @@ on_error() {
 trap on_error ERR
 
 : "${KEEP_DAILY:=14}"
-: "${KEEP_WEEKLY:=8}"
-: "${KEEP_MONTHLY:=12}"
-: "${KEEP_YEARLY:=3}"
+: "${KEEP_WEEKLY:=4}"
+: "${KEEP_MONTHLY:=0}"
+: "${KEEP_YEARLY:=0}"
 : "${CHECK_READ_DATA_SUBSET:=5%}"
 
 CURRENT_STEP="forget"
@@ -57,8 +57,11 @@ log "applying retention: ${KEEP_DAILY}d / ${KEEP_WEEKLY}w / ${KEEP_MONTHLY}m / $
 #
 # --prune in the same call so the space is actually reclaimed; `forget` alone
 # only removes the snapshot reference and the packs stay.
+# TDP-1557 (Derek 2026-12-24): deleted data is gone from every backup within 90 days, so no monthly or yearly copies.
+# --group-by host: the default groups by path list too, and a group whose paths changed keeps its last copies forever.
 restic forget \
   --tag doodlessd \
+  --group-by host \
   --keep-daily   "$KEEP_DAILY" \
   --keep-weekly  "$KEEP_WEEKLY" \
   --keep-monthly "$KEEP_MONTHLY" \

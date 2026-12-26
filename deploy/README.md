@@ -56,7 +56,11 @@ Adopting a new upstream release is a decision for the maintainer, not a routine 
 
 `deploy.sh` refuses to install an older version over a newer one, saves a database dump to `predeploy/`, pulls by
 digest, waits for the container to be healthy, and restores the old files if it is not. A rollback does not undo
-migrations; restore the dump first if the schema changed.
+migrations: if the schema changed, read the version's rollback note in `fork/README.md`. Restoring the dump is the
+last resort, because it loses everything signed since.
+
+`predeploy/` keeps at most 5 dumps. A dump is deleted after 30 days; the newest one stays until it is 45 days old.
+`deploy.sh prune` does only this cleanup, and `deploy.sh prune --dry-run` only lists what it would delete. Run it daily as root, because a deploy is the only other thing that does it.
 
 Use `docker compose down`, never `down -v`: the `-v` option deletes the database volume.
 

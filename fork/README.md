@@ -196,15 +196,21 @@ The widget's own scripts are then trusted via `strict-dynamic`. Third-party styl
 ### 0014 — a PDF goes with its document
 
 - One migration (`20261225000000_tdpdf_delete_unused_document_data`): two triggers on `EnvelopeItem` delete the `DocumentData` row
-  when its item is deleted (cascades included) or gets a new PDF. Upstream leaves both kinds behind. An upgrade must keep the
-  folder name, or the migration runs twice and fails.
+  when its item is deleted (cascades included) or gets a new PDF. Upstream leaves both kinds behind. Keep the folder name on an upgrade.
+- When the envelope is already COMPLETED or REJECTED, a replaced PDF is **kept**: it is the signed original, and upstream can seal a
+  document twice (a duplicate job, or an admin re-seal).
 - `delete-envelope-item.ts` and `replace-envelope-item-pdf.ts` used `documentData.delete`, which throws when the row is already gone;
-  now `deleteMany`. **An image older than tdp.3 on this database** does the delete or replace, then shows an error. After a
-  rollback that lasts, run `DROP FUNCTION "tdpdf_delete_unused_document_data" CASCADE;` and, before tdp.3 or later is deployed
-  again, recreate the function and triggers from the migration file.
-- Not covered: deleting a **completed** document only hides it, and a deleted user's sent, rejected and completed documents move to the
-  deleted-account service user. Both are upstream's design, so the PDF stays. Files in S3 or Azure Blob are not removed (we use neither).
-- `delete-unused-document-data.test.ts` needs the same throwaway Postgres as `signing-races.test.ts`.
+  now `deleteMany`.
+- **Rollback.** Do not restore the dump for this migration: that would lose everything signed since. An image older than tdp.3 starts and
+  signs normally, but replacing or removing a file (embedded editor included) does it and then fails with an error. If the rollback lasts, run both:
+  `DROP FUNCTION "tdpdf_delete_unused_document_data" CASCADE;` and
+  `DELETE FROM "_prisma_migrations" WHERE migration_name = '20261225000000_tdpdf_delete_unused_document_data';`
+  The second makes the next deploy of tdp.3 or later put the triggers back.
+- Still left behind: PDFs of completed, rejected and cancelled documents (deleting one only hides it) and the sent or finished documents
+  of a deleted user, team or organisation (they move to the deleted-account service user), both by upstream's design; uploads that never became
+  a document; a custom PDF uploaded for a template (it is copied); PDFs from a failed seal or send. The migration does not clean up
+  rows from before it (production had none on 2026-12-25). S3 and Azure Blob files are not removed (we use neither).
+- `delete-unused-document-data.test.ts` needs the same throwaway Postgres as `signing-races.test.ts`; its header says how to start it.
 
 ### 0013 — key measures
 

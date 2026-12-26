@@ -15,7 +15,8 @@
 #   6. Wait for the container to be healthy and to run the pulled image.
 #
 # A rollback restores the old image. It does NOT undo database migrations that already ran. If the
-# new version migrated the schema, restore the dump from step 3 before you trust the old image.
+# new version migrated the schema, read its rollback note in fork/README.md. Restoring the dump from step 3 is the
+# last resort: it loses everything signed since.
 set -euo pipefail
 
 src="${1:?usage: deploy.sh <dir with docker-compose*.yml> | prune}"
@@ -131,7 +132,8 @@ rollback() {
     else echo "deploy: ROLLBACK DID NOT BECOME HEALTHY. Look at the host now." >&2; fi
   fi
   echo "deploy: database dump from before this deploy: $dump" >&2
-  echo "deploy: a rollback does not undo migrations. If the schema changed, restore that dump first." >&2
+  echo "deploy: a rollback does not undo migrations. If the schema changed, read the rollback note in fork/README.md first." >&2
+  echo "deploy: restoring the dump loses everything signed since it was taken." >&2
   docker logs --tail=60 "$APP" >&2 || true
 }
 

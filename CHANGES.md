@@ -155,5 +155,6 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
 
 - **A PDF is deleted with its document** (`fork/patches/0014-delete-pdf-with-document.patch`). Image tag `v2.23.1-tdp.3`. One database
   migration. Deleting a draft, pending document, template, team or user now also deletes the stored PDFs, and storing a new version
-  of a PDF (sending, sealing, replacing) deletes the earlier one. Completed documents keep their PDF, as before.
+  of a PDF (sending, sealing, replacing) deletes the earlier one. Completed documents keep their PDF, as before,
+  and re-sealing one keeps the earlier signed PDF.
 - The source link points at the repository's new address, `github.com/The-Doodle-Project/documenso` (patch 0003).

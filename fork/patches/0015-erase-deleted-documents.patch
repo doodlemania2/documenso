@@ -1,5 +1,5 @@
 diff --git a/apps/remix/app/components/dialogs/account-delete-dialog.tsx b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
-index 02736b0..291b675 100644
+index 02736b0..86f23d8 100644
 --- a/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 @@ -1,5 +1,6 @@
@@ -9,19 +9,20 @@ index 02736b0..291b675 100644
  import { trpc } from '@documenso/trpc/react';
  import { Alert, AlertDescription, AlertTitle } from '@documenso/ui/primitives/alert';
  import { Button } from '@documenso/ui/primitives/button';
-@@ -69,6 +70,11 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
+@@ -69,6 +70,12 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
              <Trans>
                Delete your account and all its contents, including completed documents. This action is irreversible and
                will cancel your subscription, so proceed with caution.
 +            </Trans>{' '}
 +            <Trans>
 +              In organisations you own, documents that were sent or finished are erased for good{' '}
-+              {ERASE_DELETED_AFTER_DAYS} days later, cancelled ones at once. Backups can hold them for up to{' '}
++              {ERASE_DELETED_AFTER_DAYS} days later, or once every recipient with an account who was never emailed the
++              signed PDF has deleted them too. Cancelled ones are deleted at once. Backups can hold them for up to{' '}
 +              {BACKUP_RETENTION_DAYS} more days. Documents in other organisations stay there.
              </Trans>
            </AlertDescription>
          </div>
-@@ -103,8 +109,8 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
+@@ -103,8 +110,8 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
  
                  <DialogDescription>
                    <Trans>
@@ -101,7 +102,7 @@ index b2e8c8e..baa84fc 100644
                  </>
                ) : (
 diff --git a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
-index c8ae3b0..3c7db7c 100644
+index c8ae3b0..8e36e8d 100644
 --- a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
 @@ -1,4 +1,5 @@
@@ -125,7 +126,7 @@ index c8ae3b0..3c7db7c 100644
            </Trans>
          </p>
  
-@@ -117,8 +118,29 @@ export default function SignatureDisclosure() {
+@@ -117,8 +118,30 @@ export default function SignatureDisclosure() {
            <Trans>
              After signing a document electronically, you will be provided the opportunity to view, download, and print
              the document for your records. It is highly recommended that you retain a copy of all electronically signed
@@ -145,9 +146,10 @@ index c8ae3b0..3c7db7c 100644
 +        <p>
 +          <Trans>
 +            A draft or a document that is still out for signing is deleted at once, and its audit log{' '}
-+            {ERASE_DELETED_AFTER_DAYS} days later. When an account, team or organisation is deleted, we do the same with
-+            its documents, except that those still out for signing are erased after {ERASE_DELETED_AFTER_DAYS} days and
-+            cancelled ones at once. Backups can hold erased data for up to {BACKUP_RETENTION_DAYS} more days.
++            {ERASE_DELETED_AFTER_DAYS} days later. When an account, team or organisation is deleted and its documents
++            are not moved to another team or owner, documents still out for signing are treated like finished ones, and
++            cancelled ones are deleted at once. Backups can hold erased data for up to {BACKUP_RETENTION_DAYS} more
++            days.
 +          </Trans>
 +        </p>
 +        <p>
@@ -157,7 +159,7 @@ index c8ae3b0..3c7db7c 100644
            </Trans>
          </p>
  
-@@ -127,8 +149,8 @@ export default function SignatureDisclosure() {
+@@ -127,8 +150,8 @@ export default function SignatureDisclosure() {
          </h2>
          <p>
            <Trans>
@@ -812,10 +814,10 @@ index 0000000..7284e34
 +});
 diff --git a/packages/lib/server-only/document/erase-deleted-documents.ts b/packages/lib/server-only/document/erase-deleted-documents.ts
 new file mode 100644
-index 0000000..1cef9e0
+index 0000000..b85d643
 --- /dev/null
 +++ b/packages/lib/server-only/document/erase-deleted-documents.ts
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,177 @@
 +import { prisma } from '@documenso/prisma';
 +import { EnvelopeType, type Prisma } from '@prisma/client';
 +import { DateTime } from 'luxon';
@@ -844,6 +846,25 @@ index 0000000..1cef9e0
 + */
 +export const eraseDeletedDocuments = async ({ now, mode, limit, log }: EraseDeletedDocumentsOptions) => {
 +  const cutoff = DateTime.fromJSDate(now).minus({ days: ERASE_DELETED_AFTER_DAYS }).toJSDate();
++
++  // Drafts and pending documents are deleted at once, but their audit entries stay without a document. A trigger
++  // recorded when that happened. `envelopeId` is a foreign key, so an entry that has one always has its document.
++  // This comes first: if it throws, the runner repeats the job, and by then no document may count towards the limit.
++  const [{ entriesDue }] = await prisma.$queryRaw<{ entriesDue: number }[]>`
++    SELECT count(*)::int AS "entriesDue" FROM "DocumentAuditLog"
++    WHERE "envelopeId" IS NULL AND "tdpdfDocumentDeletedAt" <= ${cutoff}::timestamptz AT TIME ZONE 'UTC'
++  `;
++  const entriesErased =
++    mode === 'on'
++      ? await prisma.$executeRaw`
++          DELETE FROM "DocumentAuditLog"
++          WHERE "envelopeId" IS NULL AND "id" IN (
++            SELECT "id" FROM "DocumentAuditLog"
++            WHERE "envelopeId" IS NULL AND "tdpdfDocumentDeletedAt" <= ${cutoff}::timestamptz AT TIME ZONE 'UTC'
++            ORDER BY "tdpdfDocumentDeletedAt" LIMIT ${MAX_ENTRIES_PER_RUN}
++          )
++        `
++      : 0;
 +
 +  // `lte` never matches null, so this cannot select a document that is not deleted.
 +  const where = { type: EnvelopeType.DOCUMENT, deletedAt: { lte: cutoff } };
@@ -890,24 +911,6 @@ index 0000000..1cef9e0
 +      log(`could not erase ${line}: ${err instanceof Error ? err.name : 'unknown error'}`);
 +    }
 +  }
-+
-+  // Drafts and pending documents are deleted at once, but their audit entries stay without a document. A trigger
-+  // recorded when that happened. `envelopeId` is a foreign key, so an entry that has one always has its document.
-+  const [{ entriesDue }] = await prisma.$queryRaw<{ entriesDue: number }[]>`
-+    SELECT count(*)::int AS "entriesDue" FROM "DocumentAuditLog"
-+    WHERE "envelopeId" IS NULL AND "tdpdfDocumentDeletedAt" <= ${cutoff}::timestamptz AT TIME ZONE 'UTC'
-+  `;
-+  const entriesErased =
-+    mode === 'on'
-+      ? await prisma.$executeRaw`
-+          DELETE FROM "DocumentAuditLog"
-+          WHERE "envelopeId" IS NULL AND "id" IN (
-+            SELECT "id" FROM "DocumentAuditLog"
-+            WHERE "envelopeId" IS NULL AND "tdpdfDocumentDeletedAt" <= ${cutoff}::timestamptz AT TIME ZONE 'UTC'
-+            ORDER BY "tdpdfDocumentDeletedAt" LIMIT ${MAX_ENTRIES_PER_RUN}
-+          )
-+        `
-+      : 0;
 +
 +  log(
 +    `mode=${mode} cutoff=${cutoff.toISOString().slice(0, 10)} due=${due} erased=${erased} failed=${failed} ` +

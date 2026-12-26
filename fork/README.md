@@ -42,7 +42,7 @@ Applied before everything else. Reverts the seven upstream commits for external 
 the admin overhaul (#3447, #3636, #3637, #3640), grouped fields (#3581) and the typography and woff2 webfonts
 change (#3103), so v2.23.1 behaves like v2.22.0 for those, and adopts the rest of 2.23. Regenerate it by
 cloning the tag, `git revert` the commits newest first (resolve the two conflicts by dropping upstream's
-embed `version-mismatch` guard and its test), then `git diff --binary v2.23.1 HEAD`. Patches 0001-0013 are
+embed `version-mismatch` guard and its test), then `git diff --binary v2.23.1 HEAD`. Patches 0001-0014 are
 generated on top of the result.
 
 ### 0001 — Azure Key Vault signing transport (`azure-kv`)
@@ -192,6 +192,19 @@ public pages. Both tags carry the
 per-request CSP nonce; `script-src` is `'nonce-…' 'strict-dynamic'`, so a bare tag would be blocked.
 The widget's own scripts are then trusted via `strict-dynamic`. Third-party styles are not: see
 `style-src-elem` in `apps/remix/server/security-headers.ts` if the widget renders unstyled.
+
+### 0014 — a PDF goes with its document
+
+- One migration (`20261225000000_tdpdf_delete_unused_document_data`): two triggers on `EnvelopeItem` delete the `DocumentData` row
+  when its item is deleted (cascades included) or gets a new PDF. Upstream leaves both kinds behind. An upgrade must keep the
+  folder name, or the migration runs twice and fails.
+- `delete-envelope-item.ts` and `replace-envelope-item-pdf.ts` used `documentData.delete`, which throws when the row is already gone;
+  now `deleteMany`. **An image older than tdp.3 on this database** does the delete or replace, then shows an error. After a
+  rollback that lasts, run `DROP FUNCTION "tdpdf_delete_unused_document_data" CASCADE;` and, before tdp.3 or later is deployed
+  again, recreate the function and triggers from the migration file.
+- Not covered: deleting a **completed** document only hides it, and a deleted user's sent, rejected and completed documents move to the
+  deleted-account service user. Both are upstream's design, so the PDF stays. Files in S3 or Azure Blob are not removed (we use neither).
+- `delete-unused-document-data.test.ts` needs the same throwaway Postgres as `signing-races.test.ts`.
 
 ### 0013 — key measures
 

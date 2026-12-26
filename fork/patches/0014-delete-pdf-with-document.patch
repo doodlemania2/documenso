@@ -1,0 +1,227 @@
+diff --git a/packages/lib/server-only/envelope-item/delete-envelope-item.ts b/packages/lib/server-only/envelope-item/delete-envelope-item.ts
+index 700375c..1d9cd5d 100644
+--- a/packages/lib/server-only/envelope-item/delete-envelope-item.ts
++++ b/packages/lib/server-only/envelope-item/delete-envelope-item.ts
+@@ -56,7 +56,8 @@ export const UNSAFE_deleteEnvelopeItem = async ({
+     return deletedEnvelopeItem;
+   });
+ 
+-  await prisma.documentData.delete({
++  // Usually gone already: a database trigger deletes the PDF with its item (TDPdf patch 0014).
++  await prisma.documentData.deleteMany({
+     where: {
+       id: result.documentData.id,
+       envelopeItem: {
+diff --git a/packages/lib/server-only/envelope-item/replace-envelope-item-pdf.ts b/packages/lib/server-only/envelope-item/replace-envelope-item-pdf.ts
+index 87a9a47..17a77e3 100644
+--- a/packages/lib/server-only/envelope-item/replace-envelope-item-pdf.ts
++++ b/packages/lib/server-only/envelope-item/replace-envelope-item-pdf.ts
+@@ -236,8 +236,8 @@ export const UNSAFE_replaceEnvelopeItemPdf = async ({
+     return updatedItem;
+   });
+ 
+-  // Delete the old DocumentData (now orphaned).
+-  await prisma.documentData.delete({
++  // Delete the old DocumentData. Usually gone already: a database trigger does it (TDPdf patch 0014).
++  await prisma.documentData.deleteMany({
+     where: {
+       id: oldDocumentDataId,
+     },
+diff --git a/packages/lib/server-only/envelope/delete-unused-document-data.test.ts b/packages/lib/server-only/envelope/delete-unused-document-data.test.ts
+new file mode 100644
+index 0000000..cd7b530
+--- /dev/null
++++ b/packages/lib/server-only/envelope/delete-unused-document-data.test.ts
+@@ -0,0 +1,166 @@
++import { prisma } from '@documenso/prisma';
++import { seedBlankDocument, seedCompletedDocument, seedPendingDocument } from '@documenso/prisma/seed/documents';
++import { seedBlankTemplate } from '@documenso/prisma/seed/templates';
++import { seedUser } from '@documenso/prisma/seed/users';
++import { DocumentDataType } from '@prisma/client';
++import { describe, expect, it, vi } from 'vitest';
++
++import { deleteDocument } from '../document/delete-document';
++import { UNSAFE_deleteEnvelopeItem } from '../envelope-item/delete-envelope-item';
++import { deleteTeam } from '../team/delete-team';
++import { deleteTemplate } from '../template/delete-template';
++import { deleteUser } from '../user/delete-user';
++
++vi.mock('../../jobs/client', () => ({ jobs: { triggerJob: vi.fn() } }));
++vi.mock('../webhooks/trigger/trigger-webhook', () => ({ triggerWebhook: vi.fn() }));
++
++/**
++ * TDPdf fork, patch 0014. Needs a throwaway migrated Postgres in NEXT_PRIVATE_DATABASE_URL, so it only runs with
++ * RUN_DATABASE_TESTS=1. Never point it at real data.
++ */
++describe.skipIf(process.env.RUN_DATABASE_TESTS !== '1')('a PDF goes with its document', () => {
++  const requestMetadata = { requestMetadata: {}, source: 'app', auth: null } as never;
++
++  const pdfIds = async (envelopeId: string) => {
++    const items = await prisma.envelopeItem.findMany({ where: { envelopeId } });
++    expect(items.length).toBeGreaterThan(0);
++
++    return items.map((item) => item.documentDataId);
++  };
++
++  const pdfsLeft = async (ids: string[]) => prisma.documentData.count({ where: { id: { in: ids } } });
++
++  const newPdf = async () =>
++    prisma.documentData.create({ data: { type: DocumentDataType.BYTES_64, data: 'bmV3', initialData: 'bmV3' } });
++
++  /** Another customer's document, which must survive every delete. */
++  const seedBystander = async () => {
++    const { user, team } = await seedUser();
++
++    return pdfIds((await seedBlankDocument(user, team.id)).id);
++  };
++
++  it.each(['draft', 'pending'])('when the owner deletes a %s document', async (status) => {
++    const bystander = await seedBystander();
++    const { user, team } = await seedUser();
++    const envelope =
++      status === 'draft'
++        ? await seedBlankDocument(user, team.id)
++        : await seedPendingDocument(user, team.id, ['signer@example.org']);
++    const ids = await pdfIds(envelope.id);
++
++    await deleteDocument({
++      id: { type: 'envelopeId', id: envelope.id },
++      userId: user.id,
++      teamId: team.id,
++      requestMetadata,
++    });
++
++    expect(await prisma.envelope.count({ where: { id: envelope.id } })).toBe(0);
++    expect(await pdfsLeft(ids)).toBe(0);
++    expect(await pdfsLeft(bystander)).toBe(1);
++  });
++
++  it('but a completed document keeps its PDF, because deleting one only hides it', async () => {
++    const { user, team } = await seedUser();
++    const envelope = await seedCompletedDocument(user, team.id, ['signer@example.org']);
++    const ids = await pdfIds(envelope.id);
++
++    await deleteDocument({
++      id: { type: 'envelopeId', id: envelope.id },
++      userId: user.id,
++      teamId: team.id,
++      requestMetadata,
++    });
++
++    expect((await prisma.envelope.findUniqueOrThrow({ where: { id: envelope.id } })).deletedAt).not.toBeNull();
++    expect(await pdfsLeft(ids)).toBe(ids.length);
++  });
++
++  it('when a template is deleted', async () => {
++    const { user, team } = await seedUser();
++    const template = await seedBlankTemplate(user, team.id);
++    const ids = await pdfIds(template.id);
++
++    await deleteTemplate({ id: { type: 'envelopeId', id: template.id }, userId: user.id, teamId: team.id });
++
++    expect(await pdfsLeft(ids)).toBe(0);
++  });
++
++  it('when one file is removed from a document', async () => {
++    const { user, team } = await seedUser();
++    const envelope = await seedBlankDocument(user, team.id);
++    const [item] = await prisma.envelopeItem.findMany({ where: { envelopeId: envelope.id } });
++
++    await UNSAFE_deleteEnvelopeItem({
++      envelopeId: envelope.id,
++      envelopeItemId: item.id,
++      user,
++      apiRequestMetadata: requestMetadata,
++    });
++
++    expect(await pdfsLeft([item.documentDataId])).toBe(0);
++  });
++
++  it('when a team is deleted', async () => {
++    const { user, team } = await seedUser();
++    const ids = await pdfIds((await seedBlankDocument(user, team.id)).id);
++
++    await deleteTeam({ userId: user.id, teamId: team.id });
++
++    expect(await pdfsLeft(ids)).toBe(0);
++  });
++
++  it('when a user is deleted: drafts and templates go, signed documents stay with the service account', async () => {
++    const bystander = await seedBystander();
++    const { user, team } = await seedUser();
++    const draft = await pdfIds((await seedBlankDocument(user, team.id)).id);
++    const template = await pdfIds((await seedBlankTemplate(user, team.id)).id);
++    const completed = await pdfIds((await seedCompletedDocument(user, team.id, ['signer@example.org'])).id);
++
++    await deleteUser({ id: user.id });
++
++    expect(await pdfsLeft([...draft, ...template])).toBe(0);
++    expect(await pdfsLeft(completed)).toBe(completed.length);
++    expect(await pdfsLeft(bystander)).toBe(1);
++  });
++
++  it('when a new PDF replaces it, as sending and sealing do', async () => {
++    const { user, team } = await seedUser();
++    const envelope = await seedBlankDocument(user, team.id);
++    const [item] = await prisma.envelopeItem.findMany({ where: { envelopeId: envelope.id } });
++    const { id: newId } = await newPdf();
++
++    await prisma.envelopeItem.update({ where: { id: item.id }, data: { documentDataId: newId } });
++
++    expect(await pdfsLeft([item.documentDataId])).toBe(0);
++    expect(await pdfsLeft([newId])).toBe(1);
++  });
++
++  it('but not when the change is rolled back, or when only the title changes', async () => {
++    const { user, team } = await seedUser();
++    const envelope = await seedBlankDocument(user, team.id);
++    const [item] = await prisma.envelopeItem.findMany({ where: { envelopeId: envelope.id } });
++    const { id: newId } = await newPdf();
++
++    await expect(
++      prisma.$transaction(async (tx) => {
++        await tx.envelopeItem.update({ where: { id: item.id }, data: { documentDataId: newId } });
++        throw new Error('stop');
++      }),
++    ).rejects.toThrow('stop');
++    await prisma.envelopeItem.update({ where: { id: item.id }, data: { title: 'Renamed' } });
++
++    expect(await pdfsLeft([item.documentDataId])).toBe(1);
++  });
++
++  it('and deleting the PDF row itself still removes its item', async () => {
++    const { user, team } = await seedUser();
++    const envelope = await seedBlankDocument(user, team.id);
++    const [id] = await pdfIds(envelope.id);
++
++    await prisma.documentData.delete({ where: { id } });
++
++    expect(await prisma.envelopeItem.count({ where: { envelopeId: envelope.id } })).toBe(0);
++  });
++});
+diff --git a/packages/prisma/migrations/20261225000000_tdpdf_delete_unused_document_data/migration.sql b/packages/prisma/migrations/20261225000000_tdpdf_delete_unused_document_data/migration.sql
+new file mode 100644
+index 0000000..fa7d9c5
+--- /dev/null
++++ b/packages/prisma/migrations/20261225000000_tdpdf_delete_unused_document_data/migration.sql
+@@ -0,0 +1,20 @@
++-- TDPdf fork (patch 0014). "DocumentData" holds the PDF of one "EnvelopeItem". The foreign key only cascades from
++-- the PDF to the item, so deleting a document, template, team or user left the PDF behind, and so did every step
++-- that stores a new PDF for an item (sending, sealing). A trigger covers all of them, cascaded deletes included.
++CREATE FUNCTION "tdpdf_delete_unused_document_data"() RETURNS trigger LANGUAGE plpgsql AS $$
++BEGIN
++  DELETE FROM "DocumentData" d
++  WHERE d."id" = OLD."documentDataId"
++    AND NOT EXISTS (SELECT 1 FROM "EnvelopeItem" i WHERE i."documentDataId" = d."id");
++  RETURN NULL;
++END;
++$$;
++
++CREATE TRIGGER "tdpdf_envelope_item_deleted"
++AFTER DELETE ON "EnvelopeItem"
++FOR EACH ROW EXECUTE FUNCTION "tdpdf_delete_unused_document_data"();
++
++CREATE TRIGGER "tdpdf_envelope_item_pdf_replaced"
++AFTER UPDATE OF "documentDataId" ON "EnvelopeItem"
++FOR EACH ROW WHEN (OLD."documentDataId" IS DISTINCT FROM NEW."documentDataId")
++EXECUTE FUNCTION "tdpdf_delete_unused_document_data"();

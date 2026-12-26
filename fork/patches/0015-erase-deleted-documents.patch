@@ -1,5 +1,5 @@
 diff --git a/apps/remix/app/components/dialogs/account-delete-dialog.tsx b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
-index 02736b0..86f23d8 100644
+index 02736b0..6a7f859 100644
 --- a/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 @@ -1,5 +1,6 @@
@@ -9,30 +9,29 @@ index 02736b0..86f23d8 100644
  import { trpc } from '@documenso/trpc/react';
  import { Alert, AlertDescription, AlertTitle } from '@documenso/ui/primitives/alert';
  import { Button } from '@documenso/ui/primitives/button';
-@@ -69,6 +70,12 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
-             <Trans>
-               Delete your account and all its contents, including completed documents. This action is irreversible and
-               will cancel your subscription, so proceed with caution.
-+            </Trans>{' '}
-+            <Trans>
-+              In organisations you own, documents that were sent or finished are erased for good{' '}
-+              {ERASE_DELETED_AFTER_DAYS} days later, or once every recipient with an account who was never emailed the
-+              signed PDF has deleted them too. Cancelled ones are deleted at once. Backups can hold them for up to{' '}
-+              {BACKUP_RETENTION_DAYS} more days. Documents in other organisations stay there.
-             </Trans>
-           </AlertDescription>
-         </div>
-@@ -103,8 +110,8 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
+@@ -103,10 +104,20 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
  
                  <DialogDescription>
                    <Trans>
 -                    TDPdf Sign will delete <span className="font-semibold">all of your documents</span>, along with
 -                    all of your completed documents, signatures, and all other resources belonging to your Account.
-+                    TDPdf Sign will delete <span className="font-semibold">all of your documents</span>, along with all
-+                    of your completed documents, signatures, and all other resources belonging to your Account.
++                    TDPdf Sign will delete your account and everything in the organisations you own. Drafts, templates
++                    and cancelled documents are deleted at once.
                    </Trans>
                  </DialogDescription>
++                <DialogDescription>
++                  <Trans>
++                    Documents that were sent or finished are erased for good {ERASE_DELETED_AFTER_DAYS} days later, or
++                    once every recipient with an account who was never emailed the signed PDF has deleted them too.
++                    Backups can hold them for up to {BACKUP_RETENTION_DAYS} more days.
++                  </Trans>
++                </DialogDescription>
++                <DialogDescription>
++                  <Trans>Documents in organisations of others stay there.</Trans>
++                </DialogDescription>
                </DialogHeader>
+ 
+               {!hasTwoFactorAuthentication && (
 diff --git a/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx b/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx
 index aea4c76..29e9b66 100644
 --- a/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx
@@ -67,7 +66,7 @@ index aea4c76..29e9b66 100644
                    </ul>
                  </AlertDescription>
 diff --git a/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx b/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx
-index b2e8c8e..baa84fc 100644
+index b2e8c8e..31d82d5 100644
 --- a/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx
 @@ -1,3 +1,4 @@
@@ -75,7 +74,7 @@ index b2e8c8e..baa84fc 100644
  import { trpc } from '@documenso/trpc/react';
  import { Alert, AlertDescription } from '@documenso/ui/primitives/alert';
  import { Button } from '@documenso/ui/primitives/button';
-@@ -124,13 +125,23 @@ export const EnvelopesBulkDeleteDialog = ({
+@@ -124,13 +125,29 @@ export const EnvelopesBulkDeleteDialog = ({
                {isDocument ? (
                  <>
                    <li>
@@ -87,6 +86,12 @@ index b2e8c8e..baa84fc 100644
 +                      Finished documents will be hidden from your account and erased for good after{' '}
 +                      {ERASE_DELETED_AFTER_DAYS} days, for every recipient too. Links to them stop working by then.
 +                      Recipients only keep the PDF they got by email or downloaded
++                    </Trans>
++                  </li>
++                  <li>
++                    <Trans>
++                      Finished documents wait for a recipient with an account who was never emailed the PDF, until they
++                      delete them too
 +                    </Trans>
 +                  </li>
 +                  <li>

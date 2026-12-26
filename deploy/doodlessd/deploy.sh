@@ -5,6 +5,7 @@
 #
 #   deploy.sh <dir with the new compose files>      relative to the stack folder, e.g. incoming
 #   deploy.sh prune                                 only delete old pre-deploy dumps (see prune_dumps), then stop
+#   deploy.sh prune --dry-run                       only list what it would delete
 #
 # What it does, in order. Any failure after step 5 rolls back to the previous files and image.
 #   1. Read the new image reference. Refuse a downgrade (version in the tag, compared with sort -V).
@@ -19,7 +20,7 @@
 # last resort: it loses everything signed since.
 set -euo pipefail
 
-src="${1:?usage: deploy.sh <dir with docker-compose*.yml> | prune}"
+src="${1:?usage: deploy.sh <dir with docker-compose*.yml> | prune [--dry-run]}"
 STACK_DIR="${STACK_DIR:-/home/derek/documenso-stack}"
 APP=documenso-app
 DB=documenso-db
@@ -53,8 +54,12 @@ prune_dumps() {
     max=$DUMP_MAX_DAYS
     ((n == 1)) && max=$NEWEST_DUMP_MAX_DAYS
     if ((n > KEEP_DUMPS)) || [[ -n "$(find "$dump" -mmin +$((max * 24 * 60)))" ]]; then
-      rm -f -- "$dump"
-      echo "deleted old dump: $dump"
+      if [[ "${1:-}" == --dry-run ]]; then
+        echo "would delete: $dump"
+      else
+        rm -f -- "$dump"
+        echo "deleted old dump: $dump"
+      fi
     fi
   done < <(find "$STACK_DIR/predeploy" -maxdepth 1 -type f -name 'documenso-*.sql.gz' -exec ls -1t {} +)
 }
@@ -80,7 +85,8 @@ wait_healthy() { # wait_healthy <image id the container must run, or empty>
 
 if [[ "$src" == prune ]]; then
   [[ -d "$STACK_DIR/predeploy" ]] || die "$STACK_DIR/predeploy is missing"
-  prune_dumps
+  [[ $# -eq 1 || ( $# -eq 2 && "$2" == --dry-run ) ]] || die "usage: deploy.sh prune [--dry-run]"
+  prune_dumps "${2:-}"
   exit 0
 fi
 

@@ -60,7 +60,7 @@ migrations: if the schema changed, read the version's rollback note in `fork/REA
 last resort, because it loses everything signed since.
 
 `predeploy/` keeps at most 5 dumps. A dump is deleted after 30 days; the newest one stays until it is 45 days old.
-`deploy.sh prune` does only this cleanup. Run it daily as root, because a deploy is the only other thing that does it.
+`deploy.sh prune` does only this cleanup, and `deploy.sh prune --dry-run` only lists what it would delete. Run it daily as root, because a deploy is the only other thing that does it.
 
 Use `docker compose down`, never `down -v`: the `-v` option deletes the database volume.
 

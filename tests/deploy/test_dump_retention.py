@@ -36,8 +36,8 @@ class DumpRetention(unittest.TestCase):
         when = time.time() - days * DAY
         os.utime(path, (when, when))
 
-    def run_script(self, arg, **env):
-        return subprocess.run(["bash", str(SCRIPT), arg], cwd=self.stack, text=True, capture_output=True,
+    def run_script(self, *args, **env):
+        return subprocess.run(["bash", str(SCRIPT), *args], cwd=self.stack, text=True, capture_output=True,
                               env={**os.environ, "STACK_DIR": str(self.stack), **env})
 
     def prune(self):
@@ -70,6 +70,22 @@ class DumpRetention(unittest.TestCase):
         for days in range(1, 8):
             self.dump(days)
         self.assertEqual(self.prune(), [f"documenso-age{d}.sql.gz" for d in range(1, 6)])
+
+    def test_dry_run_lists_the_same_dumps_and_deletes_nothing(self):
+        for days in (1, 2, 31, 60):
+            self.dump(days)
+        before = self.left()
+        result = self.run_script("prune", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.left(), before)
+        listed = sorted(line.rsplit("/", 1)[1] for line in result.stdout.splitlines())
+        self.assertEqual(listed, ["documenso-age31.sql.gz", "documenso-age60.sql.gz"])
+        self.assertEqual(self.prune(), sorted(set(before) - set(listed)))
+
+    def test_a_mistyped_option_deletes_nothing(self):
+        self.dump(60)
+        self.assertNotEqual(self.run_script("prune", "--dryrun").returncode, 0)
+        self.assertEqual(self.left(), ["documenso-age60.sql.gz"])
 
     def test_leaves_other_files_alone(self):
         self.dump(400, "notes.txt")

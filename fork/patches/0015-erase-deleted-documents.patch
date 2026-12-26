@@ -1,5 +1,5 @@
 diff --git a/apps/remix/app/components/dialogs/account-delete-dialog.tsx b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
-index 02736b0..1b0a9c1 100644
+index 02736b0..291b675 100644
 --- a/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/account-delete-dialog.tsx
 @@ -1,5 +1,6 @@
@@ -9,18 +9,19 @@ index 02736b0..1b0a9c1 100644
  import { trpc } from '@documenso/trpc/react';
  import { Alert, AlertDescription, AlertTitle } from '@documenso/ui/primitives/alert';
  import { Button } from '@documenso/ui/primitives/button';
-@@ -69,6 +70,10 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
+@@ -69,6 +70,11 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
              <Trans>
                Delete your account and all its contents, including completed documents. This action is irreversible and
                will cancel your subscription, so proceed with caution.
 +            </Trans>{' '}
 +            <Trans>
-+              Documents that were sent or finished are erased for good after {ERASE_DELETED_AFTER_DAYS} days. Backups
-+              can hold them for up to {BACKUP_RETENTION_DAYS} more days.
++              In organisations you own, documents that were sent or finished are erased for good{' '}
++              {ERASE_DELETED_AFTER_DAYS} days later, cancelled ones at once. Backups can hold them for up to{' '}
++              {BACKUP_RETENTION_DAYS} more days. Documents in other organisations stay there.
              </Trans>
            </AlertDescription>
          </div>
-@@ -103,8 +108,8 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
+@@ -103,8 +109,8 @@ export const AccountDeleteDialog = ({ className }: AccountDeleteDialogProps) =>
  
                  <DialogDescription>
                    <Trans>
@@ -32,7 +33,7 @@ index 02736b0..1b0a9c1 100644
                  </DialogDescription>
                </DialogHeader>
 diff --git a/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx b/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx
-index aea4c76..6309acf 100644
+index aea4c76..29e9b66 100644
 --- a/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/envelope-delete-dialog.tsx
 @@ -1,4 +1,5 @@
@@ -48,7 +49,7 @@ index aea4c76..6309acf 100644
 -                      <Trans>Recipients will still retain their copy of the document</Trans>
 +                      <Trans>
 +                        After {ERASE_DELETED_AFTER_DAYS} days it will be erased for good, for every recipient too, with
-+                        its audit log. Its signing links stop working then
++                        its audit log. Links to it stop working by then
 +                      </Trans>
 +                    </li>
 +                    <li>
@@ -65,7 +66,7 @@ index aea4c76..6309acf 100644
                    </ul>
                  </AlertDescription>
 diff --git a/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx b/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx
-index b2e8c8e..2048b13 100644
+index b2e8c8e..baa84fc 100644
 --- a/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx
 +++ b/apps/remix/app/components/dialogs/envelopes-bulk-delete-dialog.tsx
 @@ -1,3 +1,4 @@
@@ -83,7 +84,7 @@ index b2e8c8e..2048b13 100644
 +                  <li>
 +                    <Trans>
 +                      Finished documents will be hidden from your account and erased for good after{' '}
-+                      {ERASE_DELETED_AFTER_DAYS} days, for every recipient too. Their signing links stop working then.
++                      {ERASE_DELETED_AFTER_DAYS} days, for every recipient too. Links to them stop working by then.
 +                      Recipients only keep the PDF they got by email or downloaded
 +                    </Trans>
 +                  </li>
@@ -100,7 +101,7 @@ index b2e8c8e..2048b13 100644
                  </>
                ) : (
 diff --git a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
-index c8ae3b0..e66042c 100644
+index c8ae3b0..3c7db7c 100644
 --- a/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
 +++ b/apps/remix/app/routes/_unauthenticated+/articles.signature-disclosure.tsx
 @@ -1,4 +1,5 @@
@@ -124,7 +125,7 @@ index c8ae3b0..e66042c 100644
            </Trans>
          </p>
  
-@@ -117,8 +118,28 @@ export default function SignatureDisclosure() {
+@@ -117,8 +118,29 @@ export default function SignatureDisclosure() {
            <Trans>
              After signing a document electronically, you will be provided the opportunity to view, download, and print
              the document for your records. It is highly recommended that you retain a copy of all electronically signed
@@ -135,17 +136,18 @@ index c8ae3b0..e66042c 100644
 +        </p>
 +        <p>
 +          <Trans>
-+            We keep a finished document, its audit log and the details of its recipients until its sender deletes it.{' '}
-+            {ERASE_DELETED_AFTER_DAYS} days after that we erase all of it for good, for every recipient too, and the
-+            links to it stop working. If you have an account and we never emailed you the signed PDF, we keep the
-+            document until you delete it as well.
++            We keep a finished document, its audit log and the details of its recipients until its sender or their team
++            deletes it. {ERASE_DELETED_AFTER_DAYS} days after that we erase all of it for good, for every recipient too,
++            and the links to it stop working. If you have an account and we never emailed you the signed PDF, we keep
++            the document until you delete it as well.
 +          </Trans>
 +        </p>
 +        <p>
 +          <Trans>
 +            A draft or a document that is still out for signing is deleted at once, and its audit log{' '}
-+            {ERASE_DELETED_AFTER_DAYS} days later. Deleting an account counts as deleting its documents. Backups can
-+            hold erased data for up to {BACKUP_RETENTION_DAYS} more days.
++            {ERASE_DELETED_AFTER_DAYS} days later. When an account, team or organisation is deleted, we do the same with
++            its documents, except that those still out for signing are erased after {ERASE_DELETED_AFTER_DAYS} days and
++            cancelled ones at once. Backups can hold erased data for up to {BACKUP_RETENTION_DAYS} more days.
 +          </Trans>
 +        </p>
 +        <p>
@@ -155,7 +157,7 @@ index c8ae3b0..e66042c 100644
            </Trans>
          </p>
  
-@@ -127,8 +148,8 @@ export default function SignatureDisclosure() {
+@@ -127,8 +149,8 @@ export default function SignatureDisclosure() {
          </h2>
          <p>
            <Trans>
@@ -210,14 +212,14 @@ index 7f4ac5d..f36f955 100644
    ALERT_ORGANISATION_SEAT_DRIFT_JOB_DEFINITION,
 diff --git a/packages/lib/jobs/definitions/internal/erase-deleted-documents.handler.ts b/packages/lib/jobs/definitions/internal/erase-deleted-documents.handler.ts
 new file mode 100644
-index 0000000..1f16231
+index 0000000..62bc1cb
 --- /dev/null
 +++ b/packages/lib/jobs/definitions/internal/erase-deleted-documents.handler.ts
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,29 @@
 +import { getEraseDeletedMode } from '../../../constants/retention';
 +import { eraseDeletedDocuments } from '../../../server-only/document/erase-deleted-documents';
 +import type { JobRunIO } from '../../client/_internal/job';
-+import type { TEraseDeletedDocumentsJobDefinition } from './erase-deleted-documents';
++import { ERASE_COMPLETE_TASK, type TEraseDeletedDocumentsJobDefinition } from './erase-deleted-documents';
 +
 +const MAX_DOCUMENTS_PER_RUN = 50;
 +
@@ -229,29 +231,34 @@ index 0000000..1f16231
 +    return;
 +  }
 +
-+  const { failed } = await eraseDeletedDocuments({
++  const { isComplete } = await eraseDeletedDocuments({
 +    now: new Date(),
 +    mode,
 +    limit: MAX_DOCUMENTS_PER_RUN,
 +    log: (line) => io.logger.info(`[erase-deleted] ${line}`),
 +  });
 +
-+  // A run with failures must not count as a success, or the alert on the last success stays quiet.
-+  if (failed > 0) {
-+    throw new Error(`${failed} deleted documents could not be erased`);
++  // Failing the job would make the runner try again at once, each time with the next batch, past the limit. So the job
++  // succeeds, and the alert reads this task instead. Failed documents are tried again tomorrow.
++  if (isComplete) {
++    // eslint-disable-next-line @typescript-eslint/require-await
++    await io.runTask(ERASE_COMPLETE_TASK, async () => null);
 +  }
 +};
 diff --git a/packages/lib/jobs/definitions/internal/erase-deleted-documents.ts b/packages/lib/jobs/definitions/internal/erase-deleted-documents.ts
 new file mode 100644
-index 0000000..fe0e123
+index 0000000..d6dda0c
 --- /dev/null
 +++ b/packages/lib/jobs/definitions/internal/erase-deleted-documents.ts
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,32 @@
 +import { z } from 'zod';
 +
 +import type { JobDefinition } from '../../client/_internal/job';
 +
 +export const ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_ID = 'internal.erase-deleted-documents';
++
++/** Recorded only by a run that left nothing undone. The alert on the job reads when that last happened. */
++export const ERASE_COMPLETE_TASK = 'erase-complete';
 +
 +const ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_SCHEMA = z.object({});
 +
@@ -276,20 +283,97 @@ index 0000000..fe0e123
 +  typeof ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_ID,
 +  TEraseDeletedDocumentsJobDefinition
 +>;
+diff --git a/packages/lib/server-only/document/delete-document.ts b/packages/lib/server-only/document/delete-document.ts
+index 8dd0b69..ff54672 100644
+--- a/packages/lib/server-only/document/delete-document.ts
++++ b/packages/lib/server-only/document/delete-document.ts
+@@ -2,6 +2,7 @@ import { prisma } from '@documenso/prisma';
+ import type { DocumentMeta, Envelope, Recipient, User } from '@prisma/client';
+ import { DocumentStatus, EnvelopeType, RecipientRole, SendStatus, WebhookTriggerEvents } from '@prisma/client';
+ 
++import { TEAM_MEMBER_ROLE_PERMISSIONS_MAP } from '../../constants/teams';
+ import { AppError, AppErrorCode } from '../../errors/app-error';
+ import { jobs } from '../../jobs/client';
+ import { DOCUMENT_AUDIT_LOG_TYPE } from '../../types/document-audit-logs';
+@@ -12,6 +13,7 @@ import { isDocumentCompleted } from '../../utils/document';
+ import { createDocumentAuditLogData } from '../../utils/document-audit-logs';
+ import { type EnvelopeIdOptions, unsafeBuildEnvelopeIdQuery } from '../../utils/envelope';
+ import { isRecipientEmailValidForSending } from '../../utils/recipients';
++import { buildTeamWhereQuery } from '../../utils/teams';
+ import { getEmailContext } from '../email/get-email-context';
+ import { getEnvelopeWhereInput } from '../envelope/get-envelope-by-id';
+ import { triggerWebhook } from '../webhooks/trigger/trigger-webhook';
+@@ -73,9 +75,19 @@ export const deleteDocument = async ({ id, userId, teamId, requestMetadata }: De
+     .then((result) => Boolean(result))
+     .catch(() => false);
+ 
+-  const userRecipient = envelope.recipients.find((recipient) => recipient.email === user.email);
++  // TDPdf fork, patch 0015: a document sent to a team's own address can be hidden by its managers. Nobody could before,
++  // and erasing it would have waited for that forever.
++  const receivingTeam = await prisma.teamEmail.findFirst({
++    where: {
++      teamId,
++      team: buildTeamWhereQuery({ teamId, userId, roles: TEAM_MEMBER_ROLE_PERMISSIONS_MAP.MANAGE_TEAM }),
++    },
++  });
+ 
+-  if (!hasDeleteAccess && !userRecipient) {
++  const ownAddresses = [user.email, receivingTeam?.email].flatMap((email) => email?.toLowerCase() ?? []);
++  const userRecipients = envelope.recipients.filter(({ email }) => ownAddresses.includes(email.toLowerCase()));
++
++  if (!hasDeleteAccess && userRecipients.length === 0) {
+     throw new AppError(AppErrorCode.UNAUTHORIZED, {
+       message: 'Not allowed',
+     });
+@@ -101,20 +113,19 @@ export const deleteDocument = async ({ id, userId, teamId, requestMetadata }: De
+ 
+   // Continue to hide the document from the user if they are a recipient.
+   // Dirty way of doing this but it's faster than refetching the document.
+-  if (userRecipient?.documentDeletedAt === null) {
+-    await prisma.recipient
+-      .update({
+-        where: {
+-          id: userRecipient.id,
+-        },
+-        data: {
+-          documentDeletedAt: new Date().toISOString(),
+-        },
+-      })
+-      .catch(() => {
+-        // Do nothing.
+-      });
+-  }
++  await prisma.recipient
++    .updateMany({
++      where: {
++        id: { in: userRecipients.map(({ id }) => id) },
++        documentDeletedAt: null,
++      },
++      data: {
++        documentDeletedAt: new Date().toISOString(),
++      },
++    })
++    .catch(() => {
++      // Do nothing.
++    });
+ 
+   return envelope;
+ };
 diff --git a/packages/lib/server-only/document/erase-deleted-documents.test.ts b/packages/lib/server-only/document/erase-deleted-documents.test.ts
 new file mode 100644
-index 0000000..5ed61db
+index 0000000..7284e34
 --- /dev/null
 +++ b/packages/lib/server-only/document/erase-deleted-documents.test.ts
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,445 @@
 +import { prisma } from '@documenso/prisma';
 +import { seedBlankDocument, seedCompletedDocument } from '@documenso/prisma/seed/documents';
 +import { seedUser } from '@documenso/prisma/seed/users';
 +import { DocumentDataType, WebhookCallStatus, WebhookTriggerEvents } from '@prisma/client';
 +import { DateTime } from 'luxon';
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-+
 +import { getEraseDeletedMode } from '../../constants/retention';
++import { run as runJob } from '../../jobs/definitions/internal/erase-deleted-documents.handler';
++import { getLastEraseRun } from '../telemetry/key-measures';
 +import { deleteUser } from '../user/delete-user';
 +import { deleteDocument } from './delete-document';
 +import { eraseDeletedDocuments, eraseDocumentIfDue } from './erase-deleted-documents';
@@ -436,13 +520,18 @@ index 0000000..5ed61db
 +    const copiesLeft = await copyOf(envelope.id);
 +    const otherCopiesLeft = await copyOf(other.envelope.id);
 +    const otherBefore = await rowsOf(other.envelope);
++    const entries = await prisma.documentAuditLog.findMany({
++      where: { envelopeId: envelope.id },
++      select: { id: true },
++    });
 +
++    expect(entries.length).toBeGreaterThan(0);
 +    expect(Object.values(await rowsOf(envelope)).every((count) => count > 0)).toBe(true);
 +    await run();
 +
 +    expect(Object.values(await rowsOf(envelope))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
 +    expect(await copiesLeft()).toBe(0);
-+    expect(await prisma.documentAuditLog.count({ where: { envelopeId: null } })).toBe(0);
++    expect(await prisma.documentAuditLog.count({ where: { id: { in: entries.map(({ id }) => id) } } })).toBe(0);
 +    expect(await rowsOf(other.envelope)).toEqual(otherBefore);
 +    expect(await otherCopiesLeft()).toBe(2);
 +    expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
@@ -549,13 +638,52 @@ index 0000000..5ed61db
 +    expect(await run()).toMatchObject({ erased: 1, held: 0 });
 +  });
 +
-+  it('waits for a team that receives documents under its own address as well', async () => {
-+    const { team } = await seedUser();
++  it('waits for a team that receives documents under its own address, until a manager deletes it there', async () => {
++    const { user, team } = await seedUser();
 +    const email = `team-${team.id}@example.org`;
 +    await prisma.teamEmail.create({ data: { teamId: team.id, name: 'Team', email } });
-+    await seedCompleted(400, email);
++    const { envelope } = await seedCompleted(400, email);
++    const hide = async (userId: number, teamId: number) =>
++      deleteDocument({ id: { type: 'envelopeId', id: envelope.id }, userId, teamId, requestMetadata });
 +
 +    expect(await run()).toMatchObject({ due: 1, erased: 0, held: 1 });
++
++    // Somebody else cannot do it, neither through their own team nor by naming this one.
++    const stranger = await seedUser();
++    await expect(hide(stranger.user.id, stranger.team.id)).rejects.toThrow('Not allowed');
++    await expect(hide(stranger.user.id, team.id)).rejects.toThrow('Not allowed');
++    expect(await run()).toMatchObject({ held: 1 });
++
++    await hide(user.id, team.id);
++    expect(await run()).toMatchObject({ erased: 1, held: 0 });
++  });
++
++  it('keeps an image that a template still uses, and erases one that nothing else uses', async () => {
++    const { envelope } = await seedCompleted(121);
++    const other = await seedCompleted(null);
++    const image = async (users: (typeof envelope)[]) => {
++      const { id } = await prisma.dataContent.create({
++        data: { id: `img-${Math.random()}`, type: DocumentDataType.BYTES_64, data: 'eA==', metadata: {} as never },
++      });
++      for (const [index, { id: envelopeId, envelopeItems }] of users.entries()) {
++        await prisma.envelopeContent.create({
++          data: {
++            id: `${id}-${index}`,
++            envelopeId,
++            envelopeItemId: envelopeItems[0].id,
++            dataContentId: id,
++            contentMeta: {} as never,
++          },
++        });
++      }
++      return id;
++    };
++    const [own, shared] = [await image([envelope]), await image([envelope, other.envelope])];
++
++    await run();
++
++    expect(await prisma.dataContent.count({ where: { id: own } })).toBe(0);
++    expect(await prisma.dataContent.count({ where: { id: shared } })).toBe(1);
 +  });
 +
 +  it('deleting an account starts the clock for its finished documents', async () => {
@@ -610,6 +738,49 @@ index 0000000..5ed61db
 +    expect(await prisma.documentAuditLog.count({ where: { id: entry.id } })).toBe(1);
 +  });
 +
++  describe('the daily job', () => {
++    afterEach(() => vi.unstubAllEnvs());
++
++    const runDaily = async (mode: string) => {
++      vi.stubEnv('NEXT_PRIVATE_ERASE_DELETED_DOCUMENTS', mode);
++      const runTask = vi.fn();
++      const logger = { info: vi.fn() };
++      await runJob({ payload: {}, io: { runTask, logger } } as never);
++
++      return runTask.mock.calls.length === 1;
++    };
++
++    it('reports success only when nothing is left undone', async () => {
++      expect(await runDaily('off')).toBe(false);
++      expect(await runDaily('dry-run')).toBe(true);
++
++      const { envelope } = await seedCompleted(121);
++      expect(await runDaily('dry-run')).toBe(false);
++      expect((await rowsOf(envelope)).envelope).toBe(1);
++      expect(await runDaily('on')).toBe(true);
++      expect((await rowsOf(envelope)).envelope).toBe(0);
++    });
++
++    it('measures the last success, and the installation before the first one', async () => {
++      await prisma.backgroundJob.deleteMany({ where: { jobId: 'internal.erase-deleted-documents' } });
++      const [{ installed }] = await prisma.$queryRaw<{ installed: number }[]>`
++        SELECT extract(epoch FROM max("finished_at"))::int AS "installed" FROM "_prisma_migrations"
++        WHERE "migration_name" LIKE '%tdpdf_erase_deleted_documents'`;
++      expect(await getLastEraseRun()).toBe(installed);
++
++      const completedAt = new Date('2030-01-02T03:04:05Z');
++      const job = await prisma.backgroundJob.create({
++        data: { jobId: 'internal.erase-deleted-documents', name: 'x', version: '1', status: 'COMPLETED', completedAt },
++      });
++      // A run that finished but left something undone has no such task.
++      expect(await getLastEraseRun()).toBe(installed);
++      await prisma.backgroundJobTask.create({
++        data: { id: `t-${job.id}`, name: 'erase-complete', jobId: job.id, status: 'COMPLETED', completedAt },
++      });
++      expect(await getLastEraseRun()).toBe(completedAt.getTime() / 1000);
++    });
++  });
++
 +  it('one document that fails does not stop the others, and is counted', async () => {
 +    const stuck = await seedCompleted(300);
 +    const fine = await seedCompleted(200);
@@ -622,8 +793,14 @@ index 0000000..5ed61db
 +    const before = await rowsOf(stuck.envelope);
 +
 +    try {
-+      expect(await run()).toMatchObject({ due: 2, erased: 1, failed: 1 });
++      expect(await run()).toMatchObject({ due: 2, erased: 1, failed: 1, isComplete: false });
++      // The job itself does not fail: the runner would repeat it at once, past the limit.
++      vi.stubEnv('NEXT_PRIVATE_ERASE_DELETED_DOCUMENTS', 'on');
++      await expect(
++        runJob({ payload: {}, io: { runTask: vi.fn(), logger: { info: vi.fn() } } } as never),
++      ).resolves.toBeUndefined();
 +    } finally {
++      vi.unstubAllEnvs();
 +      await prisma.$executeRawUnsafe('DROP FUNCTION refuse() CASCADE');
 +    }
 +
@@ -635,10 +812,10 @@ index 0000000..5ed61db
 +});
 diff --git a/packages/lib/server-only/document/erase-deleted-documents.ts b/packages/lib/server-only/document/erase-deleted-documents.ts
 new file mode 100644
-index 0000000..faecff4
+index 0000000..1cef9e0
 --- /dev/null
 +++ b/packages/lib/server-only/document/erase-deleted-documents.ts
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,176 @@
 +import { prisma } from '@documenso/prisma';
 +import { EnvelopeType, type Prisma } from '@prisma/client';
 +import { DateTime } from 'luxon';
@@ -690,20 +867,20 @@ index 0000000..faecff4
 +
 +    const line = `${id} deleted ${deletedAt?.toISOString().slice(0, 10)}`;
 +
-+    if ((await countRecipientsWithoutPdf(prisma, id)) > 0) {
-+      held += 1;
-+      log(`held ${line}: a recipient with an account was never sent the PDF`);
-+      continue;
-+    }
-+
-+    tried += 1;
-+
-+    if (mode === 'dry-run') {
-+      log(`would erase ${line}`);
-+      continue;
-+    }
-+
 +    try {
++      if ((await countRecipientsWithoutPdf(prisma, id)) > 0) {
++        held += 1;
++        log(`held ${line}: a recipient with an account was never sent the PDF`);
++        continue;
++      }
++
++      tried += 1;
++
++      if (mode === 'dry-run') {
++        log(`would erase ${line}`);
++        continue;
++      }
++
 +      if (await eraseDocumentIfDue(id, cutoff)) {
 +        erased += 1;
 +        log(`erased ${line}`);
@@ -737,7 +914,10 @@ index 0000000..faecff4
 +      `held=${held} waiting=${due - erased - held} entries_due=${entriesDue} entries_erased=${entriesErased}`,
 +  );
 +
-+  return { due, erased, failed, held, entriesDue, entriesErased };
++  // Whether everything due is gone or held. False after a failure, with a backlog, and for a dry run with anything due.
++  const isComplete = due === erased + held && entriesDue === entriesErased;
++
++  return { due, erased, failed, held, entriesDue, entriesErased, isComplete };
 +};
 +
 +/**
@@ -813,20 +993,21 @@ index 0000000..faecff4
 +    return true;
 +  });
 diff --git a/packages/lib/server-only/telemetry/key-measures.ts b/packages/lib/server-only/telemetry/key-measures.ts
-index bf6727a..174fb87 100644
+index bf6727a..d1dc6e1 100644
 --- a/packages/lib/server-only/telemetry/key-measures.ts
 +++ b/packages/lib/server-only/telemetry/key-measures.ts
-@@ -1,7 +1,8 @@
- import { prisma } from '@documenso/prisma';
--import { DocumentStatus, EnvelopeType, RecipientRole, SigningStatus } from '@prisma/client';
-+import { BackgroundJobStatus, DocumentStatus, EnvelopeType, RecipientRole, SigningStatus } from '@prisma/client';
+@@ -2,6 +2,10 @@ import { prisma } from '@documenso/prisma';
+ import { DocumentStatus, EnvelopeType, RecipientRole, SigningStatus } from '@prisma/client';
  import { DateTime } from 'luxon';
  
-+import { ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_ID } from '../../jobs/definitions/internal/erase-deleted-documents';
++import {
++  ERASE_COMPLETE_TASK,
++  ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_ID,
++} from '../../jobs/definitions/internal/erase-deleted-documents';
  import { gaugeMeasure } from '../../utils/key-measures';
  import { getCertificateExpiry } from '../cert/cert-status';
  
-@@ -9,6 +10,7 @@ import { getCertificateExpiry } from '../cert/cert-status';
+@@ -9,6 +13,7 @@ import { getCertificateExpiry } from '../cert/cert-status';
  export const registerKeyMeasures = () => {
    gaugeMeasure('documenso.documents.stuck', '{document}', countStuckDocuments);
    gaugeMeasure('documenso.cert.not_after', 's', getCertificateExpiry);
@@ -834,35 +1015,28 @@ index bf6727a..174fb87 100644
  };
  
  /** Documents somebody has been asked to sign for more than 7 days and still can. */
-@@ -28,3 +30,29 @@ const countStuckDocuments = async () =>
+@@ -28,3 +33,22 @@ const countStuckDocuments = async () =>
        },
      },
    });
 +
-+const startedAt = new Date();
-+
 +/**
-+ * When the daily erase job last finished without a failure, a dry run included. Read from the database, so a restart
-+ * does not hide a job that stopped. Before the first success it is the first attempt, or else the server start.
++ * When the daily erase job last left nothing undone. Off, failures, and a dry run with documents due do not count. Read
++ * from the database, so a restart does not hide a job that stopped. Before the first time it is when this was installed.
 + */
 +export const getLastEraseRun = async () => {
-+  const jobId = ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_ID;
++  const [{ seconds }] = await prisma.$queryRaw<{ seconds: number | null }[]>`
++    SELECT extract(epoch FROM coalesce(
++      (SELECT max(t."completedAt") AT TIME ZONE 'UTC' FROM "BackgroundJobTask" t
++        JOIN "BackgroundJob" j ON j."id" = t."jobId"
++        WHERE j."jobId" = ${ERASE_DELETED_DOCUMENTS_JOB_DEFINITION_ID}
++          AND t."name" = ${ERASE_COMPLETE_TASK} AND t."status" = 'COMPLETED'),
++      (SELECT max("finished_at") FROM "_prisma_migrations"
++        WHERE "migration_name" = '20261226000000_tdpdf_erase_deleted_documents')
++    ))::int AS "seconds"
++  `;
 +
-+  const last = await prisma.backgroundJob.findFirst({
-+    where: { jobId, status: BackgroundJobStatus.COMPLETED },
-+    orderBy: { submittedAt: 'desc' },
-+    select: { submittedAt: true },
-+  });
-+
-+  const first =
-+    last ??
-+    (await prisma.backgroundJob.findFirst({
-+      where: { jobId },
-+      orderBy: { submittedAt: 'asc' },
-+      select: { submittedAt: true },
-+    }));
-+
-+  return Math.floor((first?.submittedAt ?? startedAt).getTime() / 1000);
++  return seconds;
 +};
 diff --git a/packages/prisma/migrations/20261226000000_tdpdf_erase_deleted_documents/migration.sql b/packages/prisma/migrations/20261226000000_tdpdf_erase_deleted_documents/migration.sql
 new file mode 100644

@@ -208,10 +208,13 @@ The widget's own scripts are then trusted via `strict-dynamic`. Third-party styl
 - Migration `20261226000000_tdpdf_erase_deleted_documents` (safe to run twice): the table `TdpdfReplacedDocumentData` remembers a signed PDF that a re-seal
   replaced, so it goes with its document; `DocumentAuditLog.tdpdfDocumentDeletedAt` records when the document of an entry was deleted. Entries
   from before the migration count from the day it ran. Neither is in `schema.prisma`, so do not run `prisma migrate dev` against it.
-- `documenso.erase.last_success` feeds the alert "Deleted documents are not being erased".
+- `documenso.erase.last_success` feeds the alert "Deleted documents are not being erased". It moves only when a run left nothing undone:
+  not when a document failed, not with `off`, and not with `dry-run` once something is due. A failure does not fail the job, because
+  the runner would repeat it at once with the next 50 documents.
+- Managers of a team can now hide a document that was sent to the team's own address. Before, nobody could, and it would be held forever.
 - **Rollback.** tdp.3 runs on the migrated database without errors; it only stops erasing. Leave the migration in place. What was erased comes back
   only from a dump.
-- Not covered: the settings (`DocumentMeta`) of drafts and pending documents deleted outright, and email addresses in old background jobs (TDP-1646).
+- Not covered: the settings (`DocumentMeta`) and webhook copies of drafts and pending documents deleted outright, and email addresses in old background jobs (TDP-1646).
 
 ### 0014 — a PDF goes with its document
 
@@ -225,7 +228,7 @@ The widget's own scripts are then trusted via `strict-dynamic`. Third-party styl
   signs normally, but replacing or removing a file (embedded editor included) does it and then fails with an error. If the rollback lasts, run both:
   `DROP FUNCTION "tdpdf_delete_unused_document_data" CASCADE;` and
   `DELETE FROM "_prisma_migrations" WHERE migration_name = '20261225000000_tdpdf_delete_unused_document_data';`
-  The second makes the next deploy of tdp.3 or later put the triggers back.
+  The second makes the next deploy of tdp.3 or later put the triggers back. The same DELETE clears a migration that failed half way.
 - Still left behind: PDFs of completed, rejected and cancelled documents (deleting one only hides it) and the sent or finished documents
   of a deleted user, team or organisation (they move to the deleted-account service user), both by upstream's design; uploads that never became
   a document; a custom PDF uploaded for a template (it is copied); PDFs from a failed seal or send. The migration does not clean up

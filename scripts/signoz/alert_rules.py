@@ -338,10 +338,12 @@ GROUP BY ts""",
         "target": ERASE_MAX_HOURS,
         "eval_window": "1h0m0s",
         "frequency": "1h0m0s",
-        "intent": "the daily job that erases deleted documents has not succeeded for over 50 hours",
+        "intent": "documents that are due have not been erased for over 50 hours",
         "description": (
-            "Value = hours since the job last succeeded (a dry run counts; 0 = not reported in the last hour, "
-            "which the 'No measures' rule covers). We promise to erase deleted documents after 120 days. "
+            "Value = hours since a run last left nothing undone (0 = not reported in the last hour, which the "
+            "'No measures' rule covers). We promise to erase deleted documents after 120 days. It also fires when "
+            "erasing is `off`, when documents are due and it is still on `dry-run`, or when more are due than one "
+            "run may erase. "
             "Runbook, on doodlessd: `docker logs --since 72h documenso-app 2>&1 | grep erase-deleted`. The "
             "last line of a run has the counts; `could not erase <id>` names a document that failed. No lines at "
             "all: the job runner is stuck, check for `[JOBS]` lines. See fork/README.md, section 0015."

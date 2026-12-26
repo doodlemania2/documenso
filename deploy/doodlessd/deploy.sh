@@ -115,7 +115,8 @@ want_id="$(docker image inspect -f '{{.Id}}' "$new_ref")"
 mkdir -p "$STACK_DIR/predeploy"
 dump="$STACK_DIR/predeploy/documenso-$(date +%Y%m%dT%H%M%S).sql.gz"
 db_user="$(docker exec "$DB" printenv POSTGRES_USER)"
-(umask 077; docker exec -u postgres "$DB" pg_dumpall --clean --if-exists -U "$db_user" | gzip > "$dump")
+(umask 077; docker exec -u postgres "$DB" pg_dumpall --clean --if-exists -U "$db_user" | gzip > "$dump") ||
+  { rm -f "$dump"; die "the database dump failed; nothing was changed"; }
 [[ -s "$dump" ]] || die "the database dump is empty: $dump"
 echo "database dump: $dump"
 prune_dumps

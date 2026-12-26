@@ -96,24 +96,35 @@ class DumpRetention(unittest.TestCase):
         self.dumps.rmdir()
         self.assertNotEqual(self.run_script("prune").returncode, 0)
 
-    def test_a_deploy_prunes_and_keeps_its_own_new_dump(self):
-        self.dump(44)  # the newest until this deploy takes a new dump, so it goes now
-        self.dump(10)
+    def deploy(self, docker):
         fake_bin = self.stack / "bin"
         fake_bin.mkdir()
-        (fake_bin / "docker").write_text(FAKE_DOCKER)
+        (fake_bin / "docker").write_text(docker)
         (fake_bin / "docker").chmod(0o755)
         incoming = self.stack / "incoming"
         incoming.mkdir()
         for name in ("docker-compose.yml", "docker-compose.azure-kv.yml"):
             (incoming / name).write_text("services: {}\n")
         (incoming / "docker-compose.image.yml").write_text(f"services:\n  documenso:\n    image: {REF}\n")
-        result = self.run_script("incoming", PATH=f"{fake_bin}:{os.environ['PATH']}")
+        return self.run_script("incoming", PATH=f"{fake_bin}:{os.environ['PATH']}")
+
+    def test_a_deploy_prunes_and_keeps_its_own_new_dump(self):
+        self.dump(44)  # the newest until this deploy takes a new dump, so it goes now
+        self.dump(10)
+        result = self.deploy(FAKE_DOCKER)
         self.assertEqual(result.returncode, 0, result.stderr)
         left = self.left()
         self.assertEqual(len(left), 2, left)
         self.assertIn("documenso-age10.sql.gz", left)
         self.assertNotIn("documenso-age44.sql.gz", left)
+
+    def test_a_dump_that_breaks_off_stops_the_deploy_and_is_not_kept(self):
+        self.dump(44)
+        result = self.deploy(FAKE_DOCKER.replace('echo "-- dump"', 'echo "-- half a dump"; exit 1'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("nothing was changed", result.stderr + result.stdout)
+        self.assertEqual(self.left(), ["documenso-age44.sql.gz"])
+        self.assertFalse((self.stack / "docker-compose.image.yml").exists())
 
 
 if __name__ == "__main__":

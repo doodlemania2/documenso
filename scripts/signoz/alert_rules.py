@@ -111,6 +111,10 @@ MAIL_METRIC = "documenso.mail.sent"
 ALIVE_METRIC = "documenso.documents.stuck"
 #: The relay stores and forwards, so a short SigNoz outage arrives late and must not page.
 MEASURES_MAX_MINUTES = 120
+#: Unix time of the last successful run of the daily erase job (fork patch 0015), exported every minute.
+ERASE_METRIC = "documenso.erase.last_success"
+#: Two missed days are a pattern, one is a restart at the wrong minute.
+ERASE_MAX_HOURS = 50
 
 
 def _app_series(metric):
@@ -324,6 +328,36 @@ FROM (
     AND s.unix_milli >= (toUnixTimestamp(now()) - 86400) * 1000
   UNION ALL
   SELECT 0 AS unix_milli, 0 AS m
+)
+GROUP BY ts""",
+    },
+    {
+        "name": "TDPdf App - Deleted documents are not being erased",
+        "severity": "warning",
+        "alert_type": "METRIC_BASED_ALERT",
+        "target": ERASE_MAX_HOURS,
+        "eval_window": "1h0m0s",
+        "frequency": "1h0m0s",
+        "intent": "the daily job that erases deleted documents has not succeeded for over 50 hours",
+        "description": (
+            "Value = hours since the job last succeeded (a dry run counts; 0 = not reported in the last hour, "
+            "which the 'No measures' rule covers). We promise to erase deleted documents after 120 days. "
+            "Runbook, on doodlessd: `docker logs --since 72h documenso-app 2>&1 | grep erase-deleted`. The "
+            "last line of a run has the counts; `could not erase <id>` names a document that failed. No lines at "
+            "all: the job runner is stuck, check for `[JOBS]` lines. See fork/README.md, section 0015."
+        ),
+        "query": f"""SELECT {TS},
+       toInt64(if(countIf(v > 0) = 0, 0, (toUnixTimestamp(now()) - maxIf(v, v > 0)) / 3600)) AS value
+FROM (
+  SELECT s.value AS v
+  FROM signoz_metrics.distributed_samples_v4 AS s
+  INNER JOIN (
+    {_app_series(ERASE_METRIC)}
+  ) AS t ON s.fingerprint = t.fingerprint
+  WHERE s.metric_name = '{ERASE_METRIC}'
+    AND s.unix_milli >= (toUnixTimestamp(now()) - 3600) * 1000
+  UNION ALL
+  SELECT toFloat64(0) AS v
 )
 GROUP BY ts""",
     },

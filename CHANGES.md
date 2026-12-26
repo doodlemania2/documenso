@@ -158,3 +158,10 @@ source is upstream at the commit in `fork/pins.env` with the patches in `fork/pa
   of a PDF (sending, sealing, replacing) deletes the earlier one. Completed documents keep their PDF, as before,
   and re-sealing one keeps the earlier signed PDF.
 - The source link points at the repository's new address, `github.com/The-Doodle-Project/documenso` (patch 0003).
+
+## 2026-12-26 — against v2.23.1 (`24f5841736c0687df0be7932a356e727812e734a`)
+
+- **Deleted documents are erased after 120 days** (`fork/patches/0015-erase-deleted-documents.patch`). Image tag `v2.23.1-tdp.4`. One database
+  migration. A daily job erases a finished document 120 days after its sender deleted it, with its PDFs, recipients, fields and audit
+  entries; a document nobody deleted is never touched. It waits while a recipient with an account was never emailed the PDF. Audit entries of
+  drafts and pending documents go 120 days after the deletion. The delete dialogs and the signature disclosure say so. It starts as a dry run.

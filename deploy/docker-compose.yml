@@ -114,6 +114,10 @@ services:
       # The bearer header is OTEL_EXPORTER_OTLP_HEADERS in the host .env, never in git.
       OTEL_EXPORTER_OTLP_ENDPOINT: https://otlp.thedoodleproject.net
       OTEL_SERVICE_NAME: documenso
+      # Daily job that erases documents 120 days after their sender deleted them (fork patch 0015).
+      # `dry-run` only lists what is due, `on` erases, `off` does nothing. Erasing cannot be undone:
+      # read the list of a dry run before switching it on, and that needs Derek's yes.
+      NEXT_PRIVATE_ERASE_DELETED_DOCUMENTS: dry-run
       NEXT_PRIVATE_SIGNING_TRANSPORT: local
       NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: /opt/documenso/cert.p12
       # Documents are stored as bytes in Postgres (the upstream default). That
